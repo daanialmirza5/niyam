@@ -2,7 +2,7 @@
 
 Niyam scans a company's code and databases, finds every place personal data lives, checks it against India's **Digital Personal Data Protection Act, 2023** and the **DPDP Rules, 2025**, fixes what it can, answers compliance questions with **GraphRAG** over a law-to-code knowledge graph, keeps **Ed25519-signed** evidence, and runs the 72-hour breach workflow. Sign-in supports **passkeys**, and an **MCP server** lets AI coding agents check compliance while they write code.
 
-> ActTrident AI Hackathon 2026 · Track: Governance, Risk & Compliance · Team Chaupla
+> ActTrident AI Hackathon 2026 · Track: Governance, Risk & Compliance · Team Outliers
 
 ## Why
 
