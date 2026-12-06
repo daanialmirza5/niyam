@@ -10,10 +10,15 @@ import { planFix, applyPlan, hasFix } from '../fix/fixes.js';
 import { Incident } from '../breach/incident.js';
 import { cite } from '../legal/corpus.js';
 import { EVIDENCE } from './events.js';
+import { buildGraph } from '../graph/kg.js';
+import { GraphRAG, answer } from '../graph/graphrag.js';
 
 const run = promisify(execFile);
 const GIT_URL = /^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+\/[\w.-]+?(\.git)?\/?$/;
 const err = (status, message) => Object.assign(new Error(message), { status });
+// A fix is automatic only while it still has something to change: once the processor
+// register exists, closing PRC-01 needs a human (a signed DPA), not a patch.
+export const autoFixable = (f, facts) => !!f.fix && hasFix(f.fix) && !(f.fix === 'scaffold_processors' && Object.keys(facts?.processors || {}).length);
 
 export class NiyamService {
   constructor({ repos, ledger, bus, classifier, dataDir, sampleDir }) {
@@ -90,7 +95,7 @@ export class NiyamService {
     const last = this.repos.latestScan(p.id);
     if (!last) return { project: p, scanned: false, running: this.running.has(p.id) };
     const r = last.result;
-    const findings = this.merge(p.id, r.findings).map(f => ({ ...f, fixable: !!f.fix && hasFix(f.fix) && !!p.managed, citations: f.citations.map(cite).filter(Boolean) }));
+    const findings = this.merge(p.id, r.findings).map(f => ({ ...f, fixable: autoFixable(f, r.facts) && !!p.managed, citations: f.citations.map(cite).filter(Boolean) }));
     const sc = scoreOf(findings, this.pack, r.facts);
     return {
       project: { ...p, workspace: undefined }, scanned: true, running: this.running.has(p.id),
@@ -154,6 +159,35 @@ export class NiyamService {
     this.repos.clearFindingStates(p.id);
     this.bus.publish('project.reset', { projectId: p.id }, actor);
     return this.scan(p.id, actor);
+  }
+
+  // ---------- knowledge graph & GraphRAG ----------
+  graph(projectId) { return buildGraph(this.pack, this.view(projectId)); }
+  async ask(projectId, question) {
+    const v = this.view(projectId);
+    return answer(new GraphRAG(buildGraph(this.pack, v)), question, { llm: this.classifier.primary, projectName: v.project?.name });
+  }
+
+  // ---------- control testing (auditor) ----------
+  // One row per rule: pass / fail / accepted / resolved, with ledger evidence refs.
+  controls(projectId) {
+    const v = this.view(projectId);
+    if (!v.scanned) return { scanned: false, controls: [] };
+    const pid = Number(projectId);
+    const entries = this.ledger.list({ limit: 5000 }).filter(e => e.payload?.projectId === pid);
+    const fpRule = new Map(v.findings.map(f => [f.fingerprint, f.ruleId]));
+    const evidenceFor = ruleId => entries.filter(e => e.payload.ruleId === ruleId || fpRule.get(e.payload.fingerprint) === ruleId)
+      .map(e => ({ seq: e.seq, type: e.type, ts: e.ts, actor: e.actor, note: e.payload.note || e.payload.title || null })).slice(0, 6);
+    const lastScan = entries.find(e => e.type === 'scan.completed');
+    const controls = this.pack.rules.map(r => {
+      const fs = v.findings.filter(f => f.ruleId === r.id);
+      const applicable = r.obligation !== 'children' || v.facts.children;
+      const status = !applicable ? 'n/a' : !fs.length ? 'pass' : fs.some(f => f.status === 'open') ? 'fail' : fs.every(f => f.status === 'resolved') ? 'resolved' : 'accepted';
+      return { id: r.id, title: r.title.replace(/\{.*?\}/g, '…').replace(/[:\s…]+$/, ''), obligation: r.obligation, severity: r.severity, cite: r.cite, status,
+        open: fs.filter(f => f.status === 'open').length, evidence: evidenceFor(r.id), testedAt: lastScan?.ts || v.scan.at, testedBy: lastScan ? `ledger #${lastScan.seq}` : null };
+    });
+    const tally = controls.reduce((m, c) => (m[c.status] = (m[c.status] || 0) + 1, m), {});
+    return { scanned: true, project: v.project.name, packVersion: v.packVersion, score: v.score.overall, tally, controls };
   }
 
   // ---------- incidents ----------

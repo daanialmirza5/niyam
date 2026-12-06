@@ -39,6 +39,16 @@ const P = {
   git: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-3 4-9.5 5"/>',
   child: '<circle cx="12" cy="6" r="3"/><path d="M8 22v-6l-2-4h12l-2 4v6"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  graph: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="17" r="2.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 7.5v3M10.8 12.8 6.8 15.4M13.2 12.8l4 2.6M7.5 17h9"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/>',
+  finger: '<path d="M12 11v3a8 8 0 0 1-1.5 4.7"/><path d="M8.5 8.6A4 4 0 0 1 16 11v1.5"/><path d="M5.3 6.6A8 8 0 0 1 20 11v2"/><path d="M4 11v1a12 12 0 0 0 .7 4"/><path d="M8 12.5a12 12 0 0 1-1.4 6"/><path d="M15.7 16.5a16 16 0 0 1-1 3.5"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  device: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 17h6"/>',
+  sign: '<path d="M3 17c3-3 5-9 7-9 1.5 0 0 6 1.5 6S15 9 16.5 9s.5 5 2 5 2-2 2.5-3"/><path d="M3 21h18"/>',
 };
 export const icon = name => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`);
 
@@ -80,6 +90,40 @@ export const CAT_LABEL = {
   biometric: 'Biometric', credential: 'Credential', phone: 'Phone', email: 'Email', dob: 'Date of birth', address: 'Address',
   location: 'Location', caste_religion: 'Caste / religion', name: 'Name', gender: 'Gender', online_id: 'Online ID', 'request body': 'Request body',
 };
+
+export async function copyText(text, label = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(label, 'ok'); }
+  catch { toast('Copy failed: select the text and copy it manually', 'err'); }
+}
+
+// ---- passkeys (WebAuthn). The SimpleWebAuthn browser bundle is loaded on demand. ----
+let wa = null;
+function loadWebAuthn() {
+  if (window.SimpleWebAuthnBrowser) return Promise.resolve(window.SimpleWebAuthnBrowser);
+  return wa ||= new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = '/vendor/webauthn/index.umd.min.js';
+    s.onload = () => ok(window.SimpleWebAuthnBrowser);
+    s.onerror = () => { wa = null; no(new Error('Could not load passkey support')); };
+    document.head.append(s);
+  });
+}
+export const passkeySupported = () => !!window.PublicKeyCredential;
+const pkError = e => (e?.name === 'NotAllowedError' ? new Error('Passkey request was cancelled or timed out') : e);
+export async function passkeySignIn() {
+  const lib = await loadWebAuthn();
+  const optionsJSON = await api('/api/passkeys/login/options', { method: 'POST' });
+  let response;
+  try { response = await lib.startAuthentication({ optionsJSON }); } catch (e) { throw pkError(e); }
+  return api('/api/passkeys/login/verify', { method: 'POST', body: { response } });
+}
+export async function passkeyRegister(label) {
+  const lib = await loadWebAuthn();
+  const optionsJSON = await api('/api/passkeys/register/options', { method: 'POST' });
+  let response;
+  try { response = await lib.startRegistration({ optionsJSON }); } catch (e) { throw pkError(e); }
+  return api('/api/passkeys/register/verify', { method: 'POST', body: { response, label } });
+}
 
 // Subtle 3D tilt for cards that opt in with data-tilt.
 export function enableTilt(root) {

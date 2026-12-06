@@ -19,4 +19,4 @@ export class EventBus {
 }
 
 // Events that are evidence go to the ledger; progress ticks do not.
-export const EVIDENCE = /^(scan\.completed|finding\.|fix\.|incident\.|project\.|ledger\.|auth\.login)/;
+export const EVIDENCE = /^(scan\.completed|finding\.|fix\.|incident\.|project\.|ledger\.|auth\.)/;

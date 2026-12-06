@@ -3,10 +3,12 @@ services:
     name: niyam
     runtime: docker
     plan: free
-    healthCheckPath: /api/status
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_ENV
         value: production
+      # Behind Render's proxy: trust X-Forwarded-* so cookies are Secure and the
+      # passkey origin is https://<your-app>.onrender.com.
       - key: TRUST_PROXY
         value: "1"
       - key: SESSION_SECRET
@@ -16,4 +18,8 @@ services:
       - key: AI_PROVIDER
         value: none
       - key: AI_API_KEY
+        sync: false
+      # Optional: a fixed Ed25519 key (PEM, \n-escaped) so evidence signatures
+      # survive redeploys. Generate: node -e "console.log(require('crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'}))"
+      - key: LEDGER_SIGNING_KEY
         sync: false

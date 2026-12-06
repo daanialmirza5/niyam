@@ -1,7 +1,7 @@
 {
   "name": "niyam",
-  "version": "0.1.0",
-  "description": "Niyam: compliance-as-code for India's Digital Personal Data Protection Act. Finds personal data in code and databases, checks it against DPDP rules, keeps a tamper-evident evidence ledger and runs the 72-hour breach workflow.",
+  "version": "1.1.0",
+  "description": "Niyam: compliance-as-code for India's Digital Personal Data Protection Act. Finds personal data in code and databases, checks it against DPDP rules, fixes it, answers questions with GraphRAG, keeps Ed25519-signed evidence and runs the 72-hour breach workflow. Passkey sign-in; MCP server for AI coding agents.",
   "type": "module",
   "private": true,
   "bin": {
@@ -12,13 +12,16 @@
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
     "scan": "node --disable-warning=ExperimentalWarning bin/niyam.js scan",
     "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\"",
-    "bench": "node --disable-warning=ExperimentalWarning bench/bench.js"
+    "bench": "node --disable-warning=ExperimentalWarning bench/bench.js",
+    "mcp": "node --disable-warning=ExperimentalWarning bin/niyam.js mcp"
   },
   "engines": {
     "node": ">=22.13"
   },
   "license": "MIT",
   "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "three": "^0.187.0",

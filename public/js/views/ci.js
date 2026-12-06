@@ -41,6 +41,19 @@ npm run scan -- ./my-app --sarif niyam.sarif</pre>
         <pre class="code">${WORKFLOW}</pre>
       </div>
     </div>
+    <div class="two">
+      <div class="card pad stack">
+        <div class="row"><h3>AI coding agents (MCP)</h3><div class="spacer"></div><span class="chip">${icon('bot')}Model Context Protocol</span></div>
+        <pre class="code">claude mcp add niyam -- node bin/niyam.js mcp</pre>
+        <p class="muted" style="margin:0">Agents like Claude Code, Cursor and VS Code Copilot call Niyam while they write code: <span class="mono">dpdp_scan</span> (findings with citations), <span class="mono">dpdp_fix_preview</span> (unified diff, never written), <span class="mono">dpdp_ask</span> (GraphRAG answer) and <span class="mono">dpdp_section</span> (law lookup). JSON-RPC 2.0 over stdio, read-only by design.</p>
+      </div>
+      <div class="card pad stack">
+        <h3>Ask from the terminal</h3>
+        <pre class="code">node bin/niyam.js ask "Can we send kids' data to Mixpanel?" --path ./my-app
+node bin/niyam.js verify niyam-evidence-bundle.json</pre>
+        <p class="muted" style="margin:0">The same GraphRAG engine as the dashboard, and offline verification of a signed evidence bundle (hash chain, Merkle root and Ed25519 signatures).</p>
+      </div>
+    </div>
     <div class="card pad stack">
       <h3>Why a gate</h3>
       <p class="muted" style="margin:0">Compliance spreadsheets go stale the day they are written. A gate in CI means a new Aadhaar column without encryption, or a phone number in a log line, is caught in review, before it ever reaches production data. The DPO sees the same findings in this dashboard and the evidence ledger records every decision.</p>

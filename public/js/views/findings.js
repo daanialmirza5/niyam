@@ -1,9 +1,11 @@
 import { html, raw, icon, api, toast, sevChip, esc } from '../ui.js';
 import { state, can, refreshNavCount } from '../app.js';
 
-const filt = { sev: 'all', ob: 'all', status: 'open' };
+const filt = { sev: 'all', ob: 'all', status: 'open', file: null };
 
 export async function render(el) {
+  const hinted = sessionStorage.getItem('niyam.file');
+  if (hinted) { filt.file = hinted; filt.sev = 'all'; filt.ob = 'all'; filt.status = 'open'; sessionStorage.removeItem('niyam.file'); } else filt.file = null;
   const draw = () => {
     const v = state.view;
     if (!v?.scanned) { el.innerHTML = '<div class="card pad empty">No scan yet.</div>'; return; }
@@ -11,11 +13,14 @@ export async function render(el) {
     const list = v.findings.filter(f =>
       (filt.sev === 'all' || f.severity === filt.sev) &&
       (filt.ob === 'all' || f.obligation === filt.ob) &&
+      (!filt.file || (f.file || '(repository-level)') === filt.file) &&
       (filt.status === 'all' || (filt.status === 'open' ? f.status === 'open' : f.status !== 'open')));
     const count = s => v.findings.filter(f => f.status === 'open' && (s === 'all' || f.severity === s)).length;
     el.innerHTML = String(html`
     <div class="stack">
+      ${!can('fix:apply') ? html`<div class="readonly">${icon('eye')}Read-only: your role can review findings and their evidence, not change them.</div>` : ''}
       <div class="filters">
+        ${filt.file ? html`<button class="chip on" id="clrfile" title="Clear file filter">${filt.file} ✕</button>` : ''}
         ${['all', 'critical', 'high', 'medium'].map(s => html`<button class="chip ${filt.sev === s ? 'on' : ''}" data-sev="${s}">${s === 'all' ? 'All' : s} · ${count(s)}</button>`)}
         <div class="spacer"></div>
         <select class="field" id="ob" style="width:auto;min-height:32px" aria-label="Obligation">
@@ -40,6 +45,7 @@ export async function render(el) {
         </div>`) : html`<div class="card empty">${icon('shieldok')}<br>Nothing here. ${filt.status === 'open' ? 'All clear for this filter.' : ''}</div>`}</div>
     </div>`);
     el.querySelectorAll('[data-sev]').forEach(b => b.addEventListener('click', () => { filt.sev = b.dataset.sev; draw(); }));
+    el.querySelector('#clrfile')?.addEventListener('click', () => { filt.file = null; draw(); });
     el.querySelector('#ob').addEventListener('change', e => { filt.ob = e.target.value; draw(); });
     el.querySelector('#st').addEventListener('change', e => { filt.status = e.target.value; draw(); });
     el.querySelectorAll('.fitem').forEach(n => {

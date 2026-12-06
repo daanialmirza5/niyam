@@ -12,5 +12,6 @@ COPY samples ./samples
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 EXPOSE 3200
-HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://localhost:3200/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+VOLUME ["/app/data"]
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://localhost:3200/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "--disable-warning=ExperimentalWarning", "server.js"]

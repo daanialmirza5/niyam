@@ -3,7 +3,8 @@ import { state, can, loadView, go, describe, refreshNavCount } from '../app.js';
 import { mountShield } from '../shield.js';
 
 export async function render(el) {
-  let shield = null, alive = true;
+  let shield = null, alive = true, incidents = [];
+  api(`/api/projects/${state.projectId}/incidents`).then(r => { incidents = r; const n = el.querySelector('#brk'); if (n) n.innerHTML = String(breachCard(incidents)); }).catch(() => {});
   const draw = (animateFrom) => {
     const v = state.view;
     if (!v?.scanned) {
@@ -51,6 +52,20 @@ export async function render(el) {
         <div class="card kpi" data-tilt><div class="eyebrow">Scan</div><div class="v">${v.stats.ms}<span class="muted" style="font-size:15px"> ms</span></div><div class="s">${v.stats.files} files · ${v.stats.lines.toLocaleString('en-IN')} lines</div></div>
       </section>
 
+      <section class="dpo-band">
+        <div class="card pad stack" id="brk">${breachCard(incidents)}</div>
+        <div class="card pad stack">
+          <div class="row"><h3>Risk decisions</h3><div class="spacer"></div><span class="chip">${icon('scale')}DPO</span></div>
+          <div class="row" style="gap:22px"><div><div class="kpi-v">${v.findings.filter(f => f.status === 'accepted').length}</div><div class="muted" style="font-size:12.5px">accepted with justification</div></div>
+            <div><div class="kpi-v">${v.findings.filter(f => f.status === 'resolved').length}</div><div class="muted" style="font-size:12.5px">resolved with evidence</div></div></div>
+          <div class="muted" style="font-size:12.5px">Every decision is signed into the evidence ledger with your name and note.</div>
+        </div>
+        <div class="card pad stack">
+          <div class="row"><h3>Ask Niyam</h3><div class="spacer"></div><span class="chip">${icon('graph')}GraphRAG</span></div>
+          <form id="qa" class="stack" style="gap:8px"><input class="field" name="q" placeholder="What must we tell the Board within 72 hours?" autocomplete="off"><button class="btn sm" type="submit">${icon('send')}Ask</button></form>
+        </div>
+      </section>
+
       <section class="two">
         <div class="card pad stack">
           <div class="row"><h3>Top risks</h3><div class="spacer"></div><a href="#/findings" class="muted" style="font-size:13px">All findings →</a></div>
@@ -67,6 +82,7 @@ export async function render(el) {
       </section>
     </div>`);
     enableTilt(el);
+    el.querySelector('#qa')?.addEventListener('submit', async e => { e.preventDefault(); const q = e.target.q.value.trim(); if (!q) return; try { const a = await api(`/api/projects/${state.projectId}/ask`, { method: 'POST', body: { question: q } }); state.asks.unshift(a); go('ask'); } catch (err) { toast(err.message, 'err'); } });
     el.querySelectorAll('.risk').forEach(r => r.addEventListener('click', () => { sessionStorage.setItem('niyam.open', r.dataset.id); go('findings'); }));
     el.querySelector('#scan')?.addEventListener('click', e => act(e.currentTarget, () => api(`/api/projects/${state.projectId}/scan`, { method: 'POST' })));
     el.querySelector('#reset')?.addEventListener('click', e => act(e.currentTarget, () => api(`/api/projects/${state.projectId}/reset`, { method: 'POST' }), 'Demo restored'));
@@ -118,4 +134,14 @@ function countUp(node, from, to) {
   const t0 = performance.now(), dur = 1100;
   const step = t => { const k = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - k, 3); node.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
+}
+
+function breachCard(incidents) {
+  const live = incidents.filter(i => i.state !== 'CLOSED');
+  const next = live.flatMap(i => i.deadlines || []).filter(d => d.status !== 'met').sort((a, b) => new Date(a.due) - new Date(b.due))[0];
+  return html`
+    <div class="row"><h3>Breach readiness</h3><div class="spacer"></div><a href="#/breach" class="muted" style="font-size:13px">Breach mode →</a></div>
+    ${live.length ? html`<div class="row" style="gap:10px"><span class="chip sev-critical"><span class="dot"></span>${live.length} open incident${live.length > 1 ? 's' : ''}</span>${next ? html`<span class="muted" style="font-size:12.5px">next: ${next.label}</span>` : ''}</div>`
+      : html`<div class="row" style="gap:10px"><span class="chip st-ok"><span class="dot"></span>No open incidents</span></div>`}
+    <div class="muted" style="font-size:12.5px">Rule 7 clock: inform the Board without delay and file the detailed report within 72 hours. CERT-In: 6 hours for cyber incidents.</div>`;
 }

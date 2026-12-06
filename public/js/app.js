@@ -1,31 +1,47 @@
-import { html, raw, icon, api, toast, esc } from './ui.js';
+import { html, raw, icon, api, toast, esc, passkeySignIn, passkeySupported } from './ui.js';
 import { mountShield } from './shield.js';
 
 const app = document.getElementById('app');
-export const state = { me: null, meta: null, projects: [], projectId: null, view: null, feed: [], shield: null };
+export const state = { me: null, meta: null, projects: [], projectId: null, view: null, feed: [], shield: null, asks: [] };
 
-const NAV = [
-  ['overview', 'Overview', 'overview'],
-  ['findings', 'Findings', 'findings'],
-  ['map', 'Data map', 'map'],
-  ['inventory', 'Inventory', 'inventory'],
-  ['breach', 'Breach mode', 'breach'],
-  ['evidence', 'Evidence ledger', 'ledger'],
-  ['ci', 'CI gate', 'ci'],
-];
+// Each role gets its own workspace: different home, navigation order and accent.
+const WORKSPACES = {
+  dpo: {
+    name: 'Compliance command', home: 'command',
+    nav: [['command', 'Command center', 'overview'], ['findings', 'Findings', 'findings'], ['ask', 'Ask Niyam', 'spark'], ['graph', 'Knowledge graph', 'graph'],
+      ['map', 'Data map', 'map'], ['inventory', 'Inventory', 'inventory'], ['breach', 'Breach mode', 'breach'], ['evidence', 'Evidence ledger', 'ledger'], ['security', 'Security', 'key']],
+  },
+  engineer: {
+    name: 'Developer console', home: 'console',
+    nav: [['console', 'Dev console', 'code'], ['findings', 'Fix queue', 'findings'], ['ask', 'Ask Niyam', 'spark'], ['map', 'Data map', 'map'],
+      ['ci', 'CI & AI agents', 'bot'], ['graph', 'Knowledge graph', 'graph'], ['evidence', 'Evidence ledger', 'ledger'], ['security', 'Security', 'key']],
+  },
+  auditor: {
+    name: 'Assurance', home: 'assurance',
+    nav: [['assurance', 'Assurance', 'shieldok'], ['controls', 'Control tests', 'check'], ['evidence', 'Evidence ledger', 'ledger'], ['graph', 'Knowledge graph', 'graph'],
+      ['ask', 'Ask Niyam', 'spark'], ['findings', 'Findings', 'findings'], ['inventory', 'Inventory', 'inventory'], ['security', 'Security', 'key']],
+  },
+};
 const VIEWS = {
-  overview: () => import('./views/overview.js'), findings: () => import('./views/findings.js'), map: () => import('./views/map.js'),
-  inventory: () => import('./views/inventory.js'), breach: () => import('./views/breach.js'), evidence: () => import('./views/evidence.js'), ci: () => import('./views/ci.js'),
+  command: () => import('./views/overview.js'), console: () => import('./views/console.js'), assurance: () => import('./views/assurance.js'),
+  controls: () => import('./views/controls.js'), findings: () => import('./views/findings.js'), map: () => import('./views/map.js'),
+  inventory: () => import('./views/inventory.js'), breach: () => import('./views/breach.js'), evidence: () => import('./views/evidence.js'),
+  ci: () => import('./views/ci.js'), ask: () => import('./views/ask.js'), graph: () => import('./views/graph.js'), security: () => import('./views/security.js'),
 };
 
+export const ws = () => WORKSPACES[state.me?.role] || WORKSPACES.auditor;
 export const can = p => state.me?.perms?.includes(p);
-export const route = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'overview');
+export const route = () => {
+  const r = location.hash.replace(/^#\/?/, '').split('/')[0];
+  return ws().nav.some(n => n[0] === r) ? r : ws().home;
+};
 export const go = r => { location.hash = `#/${r}`; };
 
 // ---------------- boot ----------------
 async function boot() {
   const { user } = await api('/api/me').catch(() => ({ user: null }));
   state.me = user;
+  document.body.dataset.role = user?.role || '';
   if (!user) return renderLogin();
   [state.meta, state.projects] = await Promise.all([api('/api/meta'), api('/api/projects')]);
   const saved = Number(localStorage.getItem('niyam.project'));
@@ -44,6 +60,15 @@ export async function loadView() {
 // ---------------- login ----------------
 function daysToEnforcement() { return Math.max(0, Math.ceil((new Date('2027-05-13T00:00:00+05:30') - Date.now()) / 86400000)); }
 
+const ROLE_CARDS = [
+  { role: 'dpo', email: 'dpo@niyam.local', title: 'Data Protection Officer', ic: 'scale', lands: 'Command center',
+    pts: ['Readiness and risk acceptance', 'Breach mode with legal clocks', 'Board-ready evidence'] },
+  { role: 'engineer', email: 'dev@niyam.local', title: 'Engineer', ic: 'code', lands: 'Developer console',
+    pts: ['Fix queue with code patches', 'CI gate and SARIF', 'MCP tools for AI agents'] },
+  { role: 'auditor', email: 'auditor@niyam.local', title: 'Auditor', ic: 'eye', lands: 'Assurance workspace',
+    pts: ['Signed, tamper-evident ledger', 'Control test matrix', 'Offline-verifiable proofs'] },
+];
+
 function renderLogin() {
   app.innerHTML = String(html`
   <div class="login">
@@ -51,22 +76,26 @@ function renderLogin() {
       <div class="brand"><img src="/favicon.svg" alt="">Niyam</div>
       <div class="countdown"><span class="pill">${daysToEnforcement()} days</span>until DPDP obligations are enforceable <b>(May 2027)</b></div>
       <h1>Compliance that lives <span class="grad-text">in your code</span>.</h1>
-      <p class="lede">Niyam finds every piece of personal data in your repositories and databases, checks it against India's DPDP Act, fixes what it can, and keeps tamper-proof evidence for the day the Board asks.</p>
+      <p class="lede">Niyam finds every piece of personal data in your repositories, checks it against India's DPDP Act, fixes what it can, and keeps signed, tamper-evident evidence for the day the Board asks.</p>
       <div class="stack">
-        <div class="eyebrow">Try the demo as</div>
-        <div class="roles">
-          <button class="role" data-email="dpo@niyam.local"><b>Data Protection Officer</b><span>Full access, breach mode</span></button>
-          <button class="role" data-email="dev@niyam.local"><b>Engineer</b><span>Scan and apply fixes</span></button>
-          <button class="role" data-email="auditor@niyam.local"><b>Auditor</b><span>Read-only, verify evidence</span></button>
-        </div>
+        <div class="eyebrow">Choose a workspace</div>
+        <div class="roles v2">${ROLE_CARDS.map(r => html`
+          <button class="role v2 r-${r.role}" data-email="${r.email}" type="button">
+            <span class="ic">${icon(r.ic)}</span>
+            <b>${r.title}</b>
+            <ul>${r.pts.map(p => html`<li>${p}</li>`)}</ul>
+            <span class="go">Opens ${r.lands} →</span>
+          </button>`)}</div>
         <form id="login" autocomplete="on">
           <div class="row">
-            <input class="field" name="email" type="email" placeholder="Email" required autocomplete="username">
+            <input class="field" name="email" type="email" placeholder="Email" required autocomplete="username webauthn">
             <input class="field" name="password" type="password" placeholder="Password" required autocomplete="current-password">
             <button class="btn primary" type="submit">Sign in</button>
           </div>
           <div class="muted" style="font-size:12.5px">Demo password: <span class="mono">Niyam@2026</span></div>
         </form>
+        ${passkeySupported() ? html`<div class="or">or</div><button class="btn passkey" id="pk" type="button">${icon('finger')}Sign in with a passkey</button>` : ''}
+        <div class="trust"><span>${icon('check')}Passkeys (FIDO2)</span><span>${icon('check')}Ed25519-signed evidence</span><span>${icon('check')}Runs on your infra</span></div>
       </div>
     </section>
     <section class="login-right" id="hero3d">
@@ -75,12 +104,22 @@ function renderLogin() {
     </section>
   </div>`);
   const form = app.querySelector('#login');
+  const done = () => { state.shield?.destroy(); location.hash = ''; boot(); };
   const signIn = async (email, password) => {
-    try { await api('/api/login', { method: 'POST', body: { email, password } }); state.shield?.destroy(); location.hash = '#/overview'; boot(); }
+    try { await api('/api/login', { method: 'POST', body: { email, password } }); done(); }
     catch (e) { toast(e.message, 'err'); }
   };
   form.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(form); signIn(f.get('email'), f.get('password')); });
-  app.querySelectorAll('.role').forEach(b => b.addEventListener('click', () => signIn(b.dataset.email, form.password.value || 'Niyam@2026')));
+  app.querySelectorAll('.role').forEach(b => {
+    b.addEventListener('click', () => { form.email.value = b.dataset.email; signIn(b.dataset.email, form.password.value || 'Niyam@2026'); });
+    b.addEventListener('mouseenter', () => { document.body.dataset.role = [...b.classList].find(c => c.startsWith('r-')).slice(2); });
+  });
+  app.querySelector('#pk')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { await passkeySignIn(); done(); }
+    catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+  });
   mountShield(app.querySelector('#hero3d'), { score: 20 }).then(s => {
     state.shield = s;
     let hi = false;
@@ -91,16 +130,17 @@ function renderLogin() {
 
 // ---------------- shell ----------------
 function renderShell() {
-  const u = state.me;
+  const u = state.me, w = ws();
   const open = state.view?.findings?.filter(f => f.status === 'open').length || 0;
   app.innerHTML = String(html`
   <div class="shell">
     <aside class="side">
       <div class="brand"><img src="/favicon.svg" alt="">Niyam</div>
-      <nav class="nav">${NAV.map(([r, label, ic]) => html`<a href="#/${r}" data-r="${r}">${icon(ic)}${label}${r === 'findings' && open ? html`<span class="count">${open}</span>` : ''}</a>`)}</nav>
+      <span class="ws"><i></i>${w.name}</span>
+      <nav class="nav">${w.nav.map(([r, label, ic]) => html`<a href="#/${r}" data-r="${r}">${icon(ic)}${label}${r === 'findings' && open ? html`<span class="count">${open}</span>` : ''}</a>`)}</nav>
       <div class="side-foot">
-        <div class="chip ${state.meta.ai.provider === 'offline' ? '' : 'st-ok'}" title="${state.meta.ai.label}">${icon('spark')}AI: ${state.meta.ai.provider === 'offline' ? 'offline rules' : state.meta.ai.provider}</div>
-        <div class="user"><div class="avatar">${u.name.split(' ').map(x => x[0]).join('')}</div><div class="who">${u.name}<br><span>${u.role === 'dpo' ? 'Data Protection Officer' : u.role}</span></div>
+        <div class="chip ${state.meta.ai.provider === 'offline' ? '' : 'st-ok'}" title="${state.meta.ai.label}">${icon('spark')}AI: ${state.meta.ai.provider === 'offline' ? 'offline GraphRAG' : state.meta.ai.provider}</div>
+        <div class="user"><div class="avatar">${u.name.split(' ').map(x => x[0]).join('')}</div><div class="who">${u.name}<br><span>${u.roleLabel}${u.session?.method === 'passkey' ? ' · passkey' : ''}</span></div>
           <button class="btn ghost sm" id="logout" title="Sign out" aria-label="Sign out" style="margin-left:auto">${icon('logout')}</button></div>
       </div>
     </aside>
@@ -113,7 +153,7 @@ function renderShell() {
           ${can('project:create') ? html`<button class="btn sm" id="addProj">${icon('plus')}Add repo</button>` : ''}
         </div>
       </div>
-      <nav class="mobile-nav">${NAV.map(([r, label]) => html`<a href="#/${r}" data-r="${r}">${label}</a>`)}</nav>
+      <nav class="mobile-nav">${w.nav.map(([r, label]) => html`<a href="#/${r}" data-r="${r}">${label}</a>`)}</nav>
       <div id="view"></div>
     </main>
   </div>`);
@@ -133,15 +173,20 @@ export function refreshNavCount() {
 
 let current = null;
 export async function renderRoute() {
-  const r = VIEWS[route()] ? route() : 'overview';
+  const r = route();
   app.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('active', a.dataset.r === r));
-  const title = NAV.find(n => n[0] === r)[1];
+  const title = ws().nav.find(n => n[0] === r)[1];
   app.querySelector('#title').textContent = title;
   document.title = `${title} · Niyam`;
   const el = app.querySelector('#view');
   current?.destroy?.();
-  const mod = await VIEWS[r]();
-  current = (await mod.render(el)) || null;
+  current = null;
+  try {
+    const mod = await VIEWS[r]();
+    current = (await mod.render(el)) || null;
+  } catch (e) {
+    el.innerHTML = String(html`<div class="card pad empty">Could not load this page: ${e.message}</div>`);
+  }
   refreshNavCount();
 }
 
@@ -150,7 +195,7 @@ function addRepoDialog() {
   const back = document.createElement('div');
   back.className = 'drawer-back';
   back.innerHTML = String(html`
-    <div class="card pad" style="max-width:520px;margin:12vh auto 0;display:grid;gap:14px" role="dialog" aria-label="Add repository">
+    <div class="card pad" style="max-width:520px;margin:12vh auto 0;display:grid;gap:14px;background:var(--surface-solid)" role="dialog" aria-label="Add repository">
       <h3>Scan a repository</h3>
       <p class="muted" style="margin:0">Paste a public GitHub, GitLab or Bitbucket URL. Niyam clones it into an isolated workspace and scans it. Nothing leaves this server.</p>
       <label class="lbl">Repository URL<input class="field" id="url" placeholder="https://github.com/org/repo" autocomplete="off"></label>
@@ -163,6 +208,7 @@ function addRepoDialog() {
   back.querySelector('#cancel').addEventListener('click', close);
   back.querySelector('#go').addEventListener('click', async e => {
     const url = back.querySelector('#url').value.trim(), path = back.querySelector('#path')?.value.trim();
+    if (!url && !path) return toast('Enter a repository URL', 'err');
     e.target.disabled = true; e.target.textContent = 'Cloning…';
     try {
       const { id } = await api('/api/projects', { method: 'POST', body: url ? { type: 'git', source: url } : { type: 'path', source: path } });
@@ -185,7 +231,11 @@ const DESCRIBE = {
   'incident.detected': p => `Breach opened: ${p.title}`,
   'project.created': p => `Project added: ${p.name}`,
   'project.reset': () => 'Demo project reset',
-  'auth.login': () => 'Signed in',
+  'auth.login': p => `Signed in${p.method === 'passkey' ? ' with a passkey' : ''}`,
+  'auth.passkey_added': () => 'Passkey registered',
+  'auth.passkey_removed': () => 'Passkey removed',
+  'auth.session_revoked': () => 'Session revoked',
+  'ledger.exported': () => 'Evidence bundle exported',
 };
 export const describe = e => (DESCRIBE[e.type] || (() => e.type.replace('.', ' · ').replace(/_/g, ' ')))(e.payload || {});
 
@@ -204,6 +254,7 @@ function connectStream() {
       refreshNavCount();
     }
   };
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(connectStream, 3000); };
 }
 
 boot().catch(e => { app.innerHTML = `<div class="empty">Could not start: ${esc(e.message)}</div>`; });
