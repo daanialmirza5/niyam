@@ -442,3 +442,5 @@ body[data-role] { --grad: linear-gradient(135deg, var(--a1), var(--a2)); }
 body[data-role] ::selection { background: color-mix(in srgb, var(--a1) 35%, transparent); }
 .console-hero > .card { align-content: start; }
 .kg-side[hidden] { display: none; }
+
+.console-hero, .assure { align-items: start; }
