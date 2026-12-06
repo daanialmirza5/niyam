@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: niyam
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEMO_PASSWORD
+        value: Niyam@2026
+      - key: AI_PROVIDER
+        value: none
+      - key: AI_API_KEY
+        sync: false

@@ -59,9 +59,13 @@ export const DETECTORS = [
     regex: /(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Z0-9])/g },
 ];
 
+// Cheap prefilters so most lines never reach the heavier regexes.
+const PRE = { aadhaar: /\d{4}/, pan: /[A-Z]{5}\d/, card: /\d{4}/, phone_in: /[6-9]\d{4}/, email: /@/, upi: /@/, ifsc_acct: /[A-Z]{4}0/ };
 export function findValues(text) {
   const hits = [];
+  if (!/\d{4}|@|[A-Z]{4}/.test(text)) return hits;
   for (const d of DETECTORS) {
+    if (PRE[d.id] && !PRE[d.id].test(text)) continue;
     d.regex.lastIndex = 0;
     for (const m of text.matchAll(d.regex)) {
       const v = m[0];

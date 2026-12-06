@@ -1,0 +1,5 @@
+# Niyam scans itself in CI. These folders hold deliberately bad demo data and test fixtures.
+samples/
+data/
+tests/
+bench/

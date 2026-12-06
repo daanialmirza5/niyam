@@ -1,0 +1,33 @@
+// Labelled field names: [name, expected category or null when not personal].
+// Mix of naming styles seen in Indian codebases.
+export const FIELD_LABELS = [
+  ['aadhaar_number', 'national_id'], ['aadharNo', 'national_id'], ['uidai_number', 'national_id'], ['aadhaar', 'national_id'],
+  ['pan_number', 'tax_id'], ['panNo', 'tax_id'], ['pan_card', 'tax_id'], ['gstin', 'tax_id'],
+  ['passport_no', 'govt_id'], ['passportNumber', 'govt_id'], ['voter_id', 'govt_id'], ['driving_licence_no', 'govt_id'],
+  ['bank_account', 'financial'], ['bankAccountNumber', 'financial'], ['account_number', 'financial'], ['acct_no', 'financial'],
+  ['card_number', 'financial'], ['cardNo', 'financial'], ['cvv', 'financial'], ['upi_id', 'financial'], ['upiHandle', 'financial'], ['vpa', 'financial'],
+  ['salary', 'financial'], ['annual_income', 'financial'], ['credit_score', 'financial'],
+  ['blood_group', 'health'], ['allergies', 'health'], ['diagnosis', 'health'], ['medical_history', 'health'], ['prescription', 'health'],
+  ['disability_status', 'health'], ['medications', 'health'], ['bmi', 'health'],
+  ['fingerprint_template', 'biometric'], ['selfie_url', 'biometric'], ['iris_scan', 'biometric'], ['face_embedding', 'biometric'],
+  ['phone', 'phone'], ['mobile', 'phone'], ['mobile_no', 'phone'], ['phoneNumber', 'phone'], ['parent_mobile', 'phone'], ['whatsapp_number', 'phone'],
+  ['msisdn', 'phone'], ['contact_no', 'phone'], ['guardianPhone', 'phone'], ['alt_mobile', 'phone'],
+  ['email', 'email'], ['email_id', 'email'], ['emailAddress', 'email'], ['parent_email', 'email'], ['work_email', 'email'],
+  ['dob', 'dob'], ['date_of_birth', 'dob'], ['birthDate', 'dob'], ['birthday', 'dob'], ['age', 'dob'],
+  ['address', 'address'], ['address_line1', 'address'], ['street', 'address'], ['pincode', 'address'], ['pin_code', 'address'], ['zip', 'address'],
+  ['latitude', 'location'], ['longitude', 'location'], ['gps_coords', 'location'],
+  ['caste', 'caste_religion'], ['religion', 'caste_religion'],
+  ['full_name', 'name'], ['first_name', 'name'], ['lastName', 'name'], ['surname', 'name'], ['fullName', 'name'],
+  ['gender', 'gender'], ['sex', 'gender'],
+  ['ip_address', 'online_id'], ['device_id', 'online_id'], ['imei', 'online_id'], ['gaid', 'online_id'],
+  ['password', 'credential'], ['passwd', 'credential'],
+  // not personal
+  ['id', null], ['created_at', null], ['updated_at', null], ['status', null], ['amount', null], ['amount_paise', null], ['currency', null],
+  ['title', null], ['description', null], ['subject', null], ['price', null], ['quantity', null], ['sku', null], ['order_id', null],
+  ['product_name', null], ['course_name', null], ['file_name', null], ['table_name', null], ['company_name', null], ['school_name', null],
+  ['message', null], ['language', null], ['page', null], ['percentage', null], ['usage', null], ['package', null], ['image_url', null],
+  ['version', null], ['is_active', null], ['score', null], ['rating', null], ['category', null], ['tags', null], ['slug', null],
+  ['started_at', null], ['expires_at', null], ['deleted_at', null], ['tenant_id', null], ['plan', null], ['role', null], ['grade', null],
+  ['recording_url', null], ['duration', null], ['notes', null], ['comment', null], ['color', null], ['theme', null], ['timezone', null],
+  ['coverage', null], ['stage', null], ['manager_id', null], ['average', null], ['count', null], ['total', null], ['ifsc', null],
+];

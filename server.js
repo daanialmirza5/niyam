@@ -85,7 +85,7 @@ app.get('/api/me', wrap(async req => ({ user: req.user ? { ...req.user, perms: R
 app.get('/api/status', (req, res) => res.json({ ok: true, service: 'niyam', ledger: ledger.count() }));
 app.get('/api/meta', need('view'), wrap(async () => ({
   ai: classifier.status(), providers: Object.keys(PRESETS), rulePack: svc.pack.version,
-  rules: svc.pack.rules.map(r => ({ id: r.id, title: r.title, obligation: r.obligation, severity: r.severity, cite: r.cite, fix: r.fix })),
+  rules: svc.pack.rules.map(r => ({ id: r.id, title: r.title, obligation: r.obligation, severity: r.severity, cite: r.cite, fix: r.fix, why: r.why, steps: r.steps })),
   obligations: svc.pack.obligations, sources: SOURCES, steps: STEP_LABEL, demo: DEMO,
   enforcement: { label: 'DPDP Rules: remaining obligations in force (18 months after notification)', date: '2027-05-13' },
 })));

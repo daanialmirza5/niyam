@@ -123,17 +123,24 @@ function evidenceOf(rule, its) {
 }
 
 // ---- Readiness score ----
-const PENALTY = { critical: 45, high: 25, medium: 12, low: 5 };
+// Non-saturating: every resolved finding moves the score, and only zero open
+// findings reaches 100. score = 100 * K / (K + penalty).
+const PENALTY = { critical: 50, high: 25, medium: 10, low: 4 };
+const K = 40;
+const K_OVERALL = 400;
 export function score(findings, pack, facts) {
   const byOb = {};
   for (const [id, ob] of Object.entries(pack.obligations)) {
     if (id === 'children' && !facts.children) { byOb[id] = { ...ob, id, score: null, applicable: false, open: 0 }; continue; }
     const open = findings.filter(f => f.obligation === id && f.status !== 'resolved');
     const pen = open.reduce((s, f) => s + (f.status === 'accepted' ? 0 : PENALTY[f.severity] || 0), 0);
-    byOb[id] = { ...ob, id, applicable: true, score: Math.max(0, 100 - pen), open: open.filter(f => f.status !== 'accepted').length };
+    byOb[id] = { ...ob, id, applicable: true, score: Math.round(100 * K / (K + pen)), open: open.filter(f => f.status !== 'accepted').length };
   }
+  // Overall: same curve over the obligation-weighted penalty, so every fix moves it
+  // and heavier obligations (security, children) move it most.
   const app = Object.values(byOb).filter(o => o.applicable);
-  const total = app.reduce((s, o) => s + o.weight, 0);
-  const overall = Math.round(app.reduce((s, o) => s + o.score * o.weight, 0) / total);
+  const avgW = app.reduce((s, o) => s + o.weight, 0) / app.length;
+  const weighted = findings.filter(f => f.status === 'open').reduce((s, f) => s + (PENALTY[f.severity] || 0) * ((pack.obligations[f.obligation]?.weight || avgW) / avgW), 0);
+  const overall = Math.round(100 * K_OVERALL / (K_OVERALL + weighted));
   return { overall, obligations: Object.values(byOb).map(({ cite: c, ...o }) => ({ ...o, citations: c })) };
 }

@@ -50,6 +50,7 @@ export function personalFieldsIn(snippet) {
     if (id.length < 3 || found.has(id)) continue;
     const c = classifyName(id);
     if (!c || c.category === 'child_context' || c.category === 'credential' || c.confidence < 0.6) continue;
+    if (/^(name|mail|contact|location|age)$/i.test(id) && !PERSON_OBJ.test(text.slice(Math.max(0, m.index - 20), m.index))) continue;
     // Wrapped if an unclosed mask(/hash(/encrypt( call encloses this identifier.
     const before = text.slice(0, m.index);
     let wrapped = false;
@@ -65,20 +66,46 @@ export function personalFieldsIn(snippet) {
 }
 
 // Call arguments may span lines; take until parentheses balance (max 8 lines).
-function callSnippet(lines, i) {
+function callSnippet(lines, i, col = 0) {
   let s = '', depth = 0, started = false;
   for (let j = i; j < Math.min(lines.length, i + 8); j++) {
-    for (const ch of lines[j]) { if (ch === '(' || ch === '{') { depth++; started = true; } else if (ch === ')' || ch === '}') depth--; }
-    s += lines[j] + '\n';
+    const text = j === i ? lines[j].slice(col) : lines[j];
+    let k = 0;
+    for (; k < text.length; k++) {
+      const ch = text[k];
+      if (ch === '(' || ch === '{') { depth++; started = true; } else if (ch === ')' || ch === '}') depth--;
+      if (started && depth <= 0) { k++; break; }
+    }
+    s += text.slice(0, k) + '\n';
     if (started && depth <= 0) break;
   }
   return s;
 }
 
+// The vendor token must be used as a call or member access (mixpanel.track(, fbq(),
+// not merely mentioned in a string, import path or regex.
+const VENDOR_ANY = new RegExp(VENDORS.map(v => `(?:${v.re.source})`).join('|'), 'i');
+for (const v of VENDORS) v.reG = new RegExp(v.re.source, 'gi');
+function vendorCallAt(v, line) {
+  v.reG.lastIndex = 0;
+  for (const m of line.matchAll(v.reG)) {
+    const next = line[m.index + m[0].length];
+    if (m[0].endsWith('(') || next === '.' || next === '(') return m.index;
+  }
+  return -1;
+}
+
+// A bare `name` is only personal when it hangs off a person-like object.
+const PERSON_OBJ = /(user|student|customer|client|parent|guardian|tutor|teacher|employee|patient|member|person|profile|account|applicant|lead|candidate)s?\??\.$/i;
+
 export function extractCode(f, tableNames) {
   const routes = [], flows = [], tables = new Set(), encryptedFields = new Set();
   const lines = f.text.split('\n');
-  const lowerTables = tableNames.map(t => [t, new RegExp(`\\b(into|from|update|table|join|db\\.|prisma\\.|models\\.)\\s*[\`"']?${t}\\b|\\b${t}\\.(create|insert|find|update|save|upsert)`, 'i')]);
+  // One combined regex for all tables (cost no longer grows with schema size).
+  const alt = tableNames.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|');
+  const tableRe = alt ? new RegExp(`\\b(?:into|from|update|table|join|db\\.|prisma\\.|models\\.)\\s*[\`"']?(${alt})\\b|\\b(${alt})\\.(?:create|insert|find|update|save|upsert)`, 'gi') : null;
+  const canon = new Map(tableNames.map(t => [t.toLowerCase(), t]));
+  const quick = alt ? new RegExp(`\\b(?:${alt})\\b`, 'i') : null;
   let current = null; // the route whose handler we are inside
   lines.forEach((line, idx) => {
     const ln = idx + 1;
@@ -93,23 +120,31 @@ export function extractCode(f, tableNames) {
         break;
       }
     }
-    for (const [t, re] of lowerTables) if (re.test(line)) { tables.add(t); if (current && !current.tables.includes(t)) current.tables.push(t); }
+    if (tableRe && quick.test(line)) {
+      for (const m of line.matchAll(tableRe)) {
+        const t = canon.get((m[1] || m[2]).toLowerCase());
+        if (!t) continue;
+        tables.add(t); if (current && !current.tables.includes(t)) current.tables.push(t);
+      }
+    }
     if (/\bencrypt\w*\s*\(/i.test(line)) for (const p of personalFieldsIn(line)) encryptedFields.add(p.name);
 
-    if (LOG_RE.test(line)) {
-      const fields = personalFieldsIn(callSnippet(lines, idx));
+    const logAt = line.search(LOG_RE);
+    if (logAt >= 0) {
+      const fields = personalFieldsIn(callSnippet(lines, idx, logAt));
       const bodyDump = /(?<!(redact|mask)\()\b(req|request)\.(body|query|params)\b(?!\.)|JSON\.stringify\(\s*(req|user|student|customer|payload|body)\b/.test(line);
       if (fields.length || bodyDump) flows.push({ kind: 'log', file: f.rel, line: ln, code: line.trim().slice(0, 200), fields, bodyDump, route: current });
     }
-    for (const v of VENDORS) {
-      if (v.re.test(line) && /\(/.test(line)) {
-        const fields = personalFieldsIn(callSnippet(lines, idx));
+    if (VENDOR_ANY.test(line)) for (const v of VENDORS) {
+      const at = vendorCallAt(v, line);
+      if (at >= 0) {
+        const fields = personalFieldsIn(callSnippet(lines, idx, at));
         if (fields.length) flows.push({ kind: 'third_party', vendor: v.id, vendorName: v.name, vendorKind: v.kind, file: f.rel, line: ln, code: line.trim().slice(0, 200), fields, route: current });
       }
     }
     const http = /\b(fetch|axios\.\w+|requests\.\w+|http\.(get|post|request)|got\.\w+)\s*\(\s*[`'"](http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0)[^`'"]+)/.exec(line);
     if (http) {
-      const fields = personalFieldsIn(callSnippet(lines, idx));
+      const fields = personalFieldsIn(callSnippet(lines, idx, http.index));
       flows.push({ kind: 'insecure_transport', url: http[3], file: f.rel, line: ln, code: line.trim().slice(0, 200), fields, route: current });
     }
   });

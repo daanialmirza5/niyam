@@ -75,7 +75,17 @@ export function tokens(name) {
     .filter(Boolean);
 }
 
+const memo = new Map();
 export function classifyName(name) {
+  const key = String(name);
+  if (memo.has(key)) { const r = memo.get(key); return r && { ...r }; }
+  const r = classifyUncached(key);
+  if (memo.size > 50_000) memo.clear();
+  memo.set(key, r);
+  return r && { ...r };
+}
+
+function classifyUncached(name) {
   const raw = String(name);
   if (NOT_PERSONAL.some(r => r.test(raw))) return null;
   const t = tokens(raw);

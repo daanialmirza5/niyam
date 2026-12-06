@@ -179,13 +179,17 @@ export class NiyamService {
 
   // ---------- ledger (incl. tamper demo for judges) ----------
   tamper(actor) {
-    const row = this.repos.db.prepare('SELECT * FROM ledger ORDER BY seq LIMIT 1 OFFSET 2').get();
-    if (!row) throw err(400, 'Ledger too short');
+    // Simulates an insider quietly improving an old compliance score.
+    const row = this.repos.db.prepare("SELECT * FROM ledger WHERE type = 'scan.completed' ORDER BY seq LIMIT 1").get()
+      || this.repos.db.prepare('SELECT * FROM ledger ORDER BY seq LIMIT 1').get();
+    if (!row) throw err(400, 'Ledger is empty');
+    if (this.tampered) this.restore();
     this.tampered = { seq: row.seq, payload: row.payload };
     const p = JSON.parse(row.payload);
+    const was = p.score;
     if (typeof p.score === 'number') p.score = 99; else p.tampered = true;
     this.repos.db.prepare('UPDATE ledger SET payload = ? WHERE seq = ?').run(JSON.stringify(p), row.seq);
-    return { seq: row.seq };
+    return { seq: row.seq, change: typeof was === 'number' ? `score ${was}% → 99%` : 'payload edited' };
   }
   restore() {
     if (!this.tampered) return { restored: false };
