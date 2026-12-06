@@ -1,0 +1,6 @@
+2026-11-30T09:12:03.114Z INFO New signup {"full_name":"Aarav Sharma","parent_mobile":"9876543210","aadhaar_number":"222233334444"}
+2026-11-30T09:12:03.120Z INFO OTP sent to parent 9876543210 for student Aarav Sharma
+2026-11-30T09:40:51.882Z INFO Payment of 49900 from neha.demo@okaxis card 4111111111111111
+2026-11-30T10:02:17.004Z INFO New signup {"full_name":"Diya Patel","parent_mobile":"9812345670","aadhaar_number":"333344445555"}
+2026-11-30T10:02:17.010Z INFO OTP sent to parent 9812345670 for student Diya Patel
+2026-11-30T11:15:44.731Z ERROR Payment failed for rakesh.demo@ybl card 4111111111111111

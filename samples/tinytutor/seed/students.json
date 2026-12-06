@@ -1,0 +1,5 @@
+[
+  { "full_name": "Aarav Sharma", "dob": "2015-04-12", "grade": 5, "school_name": "Sunrise Public School", "parent_name": "Neha Sharma", "parent_mobile": "9876543210", "parent_email": "neha.sharma@mail.invalid", "aadhaar_number": "222233334444", "pincode": "400001" },
+  { "full_name": "Diya Patel", "dob": "2013-09-30", "grade": 7, "school_name": "Green Valley School", "parent_name": "Rakesh Patel", "parent_mobile": "9812345670", "parent_email": "rakesh.patel@mail.invalid", "aadhaar_number": "333344445555", "pincode": "411001" },
+  { "full_name": "Kabir Khan", "dob": "2016-01-05", "grade": 4, "school_name": "Sunrise Public School", "parent_name": "Sana Khan", "parent_mobile": "9822233344", "parent_email": "sana.khan@mail.invalid", "aadhaar_number": "444455556666", "pincode": "400050" }
+]

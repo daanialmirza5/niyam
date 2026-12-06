@@ -1,0 +1,237 @@
+# Niyam DPDP policy pack (policy-as-code).
+# Each rule: a target collection from the scan, a `where` specification,
+# optional `facts` (repo-level conditions), the obligation it scores against,
+# citations into the legal corpus, and the fix strategy Niyam can generate.
+# Operators: scalar = equals, list = in, {not_in, gt, lt, min}; combinators all/any/not.
+version: 2026.12
+obligations:
+  security:   { label: Security safeguards,        weight: 25, cite: [S8(5), R6] }
+  children:   { label: Children's data,            weight: 15, cite: [S9(1), S9(3), R10] }
+  consent:    { label: Notice & consent,           weight: 15, cite: [S5, S6, R3] }
+  retention:  { label: Retention & erasure,        weight: 10, cite: [S8(7), R8] }
+  processors: { label: Processors & sharing,       weight: 10, cite: [S8(2), S8(1)] }
+  breach:     { label: Breach readiness,           weight: 10, cite: [S8(6), R7] }
+  rights:     { label: Data Principal rights,      weight: 10, cite: [S11, S12, R14] }
+  governance: { label: Accountability & grievance, weight: 5,  cite: [S8(9), S8(10), S13, R9] }
+
+rules:
+  - id: NIYAM-SEC-01
+    title: "High-risk personal data stored unencrypted in {container}: {nameList}"
+    obligation: security
+    severity: critical
+    target: assets
+    where: { kind: [column, api_field], tier: high, category: { not_in: [credential] }, protected: false }
+    group_by: container
+    cite: [S8(5), R6, S33]
+    why: High-risk identifiers must be protected with encryption, masking or tokens. A database dump or SQL injection exposes them in clear text.
+    steps:
+      - Store the value encrypted (AES-256-GCM) with a key held in a KMS, not in the app config.
+      - Keep only what you need for display, e.g. last 4 digits, in a separate column.
+      - Restrict decryption to the one service that needs it and log every decryption.
+    fix: encrypt_column
+
+  - id: NIYAM-SEC-02
+    title: "Password stored as plain text: {container}.{name}"
+    obligation: security
+    severity: critical
+    target: assets
+    where: { kind: column, category: credential, protected: false, name: { matches: "pass" } }
+    cite: [S8(5), R6]
+    why: Plain-text passwords turn any database leak into account takeover across services.
+    steps: [Hash passwords with argon2id or bcrypt, Rename the column to password_hash, Force a reset for existing users]
+    fix: hash_password
+
+  - id: NIYAM-SEC-03
+    title: "Personal data written to logs: {fieldList}"
+    obligation: security
+    severity: high
+    escalate: { when: { highTierCount: { min: 1 } }, to: critical }
+    target: flows
+    where: { kind: log, unprotectedCount: { min: 1 } }
+    cite: [S8(5), R6]
+    why: Logs are copied to many systems and people. Personal data in logs widens the blast radius of any breach.
+    steps: [Wrap personal fields with mask() before logging, Log ids instead of values, Set log retention and access controls]
+    fix: mask_log
+
+  - id: NIYAM-SEC-04
+    title: "Entire request body written to logs"
+    obligation: security
+    severity: high
+    target: flows
+    where: { kind: log, bodyDump: true }
+    cite: [S8(5), R6]
+    why: Logging req.body copies every field a user submits, including future personal fields nobody reviewed.
+    steps: [Use redact(req.body) which masks personal keys, Or log an allow-list of non-personal fields]
+    fix: redact_body
+
+  - id: NIYAM-SEC-05
+    title: "Personal data sent over plain HTTP to {host}"
+    obligation: security
+    severity: high
+    escalate: { when: { highTierCount: { min: 1 } }, to: critical }
+    target: flows
+    where: { kind: insecure_transport }
+    cite: [S8(5), R6]
+    why: Data sent over http:// can be read or changed by anyone on the network path.
+    steps: [Switch the URL to https://, Enforce TLS 1.2+ and certificate validation, Add the endpoint to an egress allow-list]
+    fix: https_upgrade
+
+  - id: NIYAM-SEC-06
+    title: "Real personal data committed in {file}: {literalSummary}"
+    obligation: security
+    severity: high
+    escalate: { when: { tier: high }, to: critical }
+    target: literals
+    where: { context: [log, data] }
+    group_by: file
+    cite: [S8(5), R6]
+    why: Files in a repository are copied to every laptop, CI runner and fork. Real personal data must never be committed.
+    steps: [Delete the file and purge it from git history, Replace seed data with synthetic values, Add the path to .gitignore and a pre-commit scan]
+    fix: remove_file
+
+  - id: NIYAM-SEC-07
+    title: "No access logging for personal data"
+    obligation: security
+    severity: medium
+    target: repo
+    facts: { personalData: true, accessLogging: false }
+    cite: [R6, S8(5)]
+    why: The Rules expect logs and monitoring that can detect unauthorised access, kept for at least a year.
+    steps: [Add an audit-log middleware that records who read or changed personal data, Retain these logs for at least one year]
+    fix: scaffold_audit_log
+
+  - id: NIYAM-CHD-01
+    title: "Children's data collected without verifiable parental consent"
+    obligation: children
+    severity: critical
+    target: repo
+    facts: { children: true, parentalConsent: false }
+    cite: [S9(1), R10, S33]
+    why: The schema stores data about children (school, grade, guardian, date of birth) but there is no parental-consent record or flow.
+    steps: [Add a guardian_consents table, Verify the parent is an identifiable adult (e.g. DigiLocker token) before collecting the child's data, Block processing until consent is recorded]
+    fix: scaffold_parental_consent
+
+  - id: NIYAM-CHD-02
+    title: "Children's activity sent to {vendorName} ({vendorKind})"
+    obligation: children
+    severity: critical
+    target: flows
+    where: { kind: third_party, vendorKind: [analytics, advertising] }
+    facts: { children: true }
+    cite: [S9(3), S33]
+    why: The Act prohibits tracking, behavioural monitoring and targeted advertising directed at children.
+    steps: [Disable analytics for users under 18, Remove personal fields from any remaining event payloads, Never send children's data to advertising SDKs]
+    fix: disable_tracking
+
+  - id: NIYAM-PRC-01
+    title: "Personal data shared with processor {vendorName} without a recorded contract"
+    obligation: processors
+    severity: medium
+    target: flows
+    where: { kind: third_party, vendorKind: { not_in: [analytics, advertising] }, contractSigned: false }
+    group_by: vendor
+    cite: [S8(2), S8(1)]
+    why: A processor may receive personal data only under a valid contract, and you remain responsible for what it does with it.
+    steps: [Record the processor in privacy/processors.yaml, Sign a data-processing agreement with security and erasure clauses, Mark dpa_status as signed with the document reference]
+    fix: scaffold_processors
+
+  - id: NIYAM-PRC-02
+    title: "Analytics vendor {vendorName} receives personal data without a recorded contract"
+    obligation: processors
+    severity: medium
+    target: flows
+    where: { kind: third_party, vendorKind: [analytics, advertising], contractSigned: false }
+    facts: { children: false }
+    group_by: vendor
+    cite: [S8(2)]
+    why: Analytics vendors are processors too. Send pseudonymous ids, not personal data, and record the contract.
+    steps: [Replace emails and phones with a hashed user id, Record the vendor in privacy/processors.yaml]
+    fix: strip_payload
+
+  - id: NIYAM-CON-01
+    title: "No consent records: consent cannot be proved"
+    obligation: consent
+    severity: high
+    target: repo
+    facts: { personalData: true, consentRecord: false }
+    cite: [S6, S4]
+    why: The fiduciary must be able to prove that valid consent was given, for which purpose and under which notice.
+    steps: [Add a consent_records table (principal, purpose, notice version, time, channel), Write a row on every consent and withdrawal]
+    fix: scaffold_consent
+
+  - id: NIYAM-CON-02
+    title: "No way to withdraw consent"
+    obligation: consent
+    severity: medium
+    target: repo
+    facts: { personalData: true, consentWithdrawal: false }
+    cite: [S6]
+    why: Withdrawing consent must be as easy as giving it.
+    steps: [Add a withdraw-consent endpoint and button, Stop processing and trigger erasure on withdrawal]
+    fix: scaffold_consent
+
+  - id: NIYAM-NOT-01
+    title: "No privacy notice found"
+    obligation: consent
+    severity: medium
+    target: repo
+    facts: { personalData: true, privacyNotice: false }
+    cite: [S5, R3]
+    why: Every consent request needs a clear notice listing the data collected and its purposes.
+    steps: [Publish a privacy notice generated from the data inventory, Link it from every form that collects personal data]
+    fix: scaffold_notice
+
+  - id: NIYAM-RET-01
+    title: "No retention or erasure policy for personal data"
+    obligation: retention
+    severity: high
+    target: repo
+    facts: { personalData: true, retention: false }
+    cite: [S8(7), R8]
+    why: Personal data must be erased once its purpose is served. Without a retention policy it is kept forever.
+    steps: [Define retain_days per table, Run a scheduled purge job, Notify the user 48 hours before erasure where the Rules require it]
+    fix: scaffold_retention
+
+  - id: NIYAM-RGT-01
+    title: "No erasure endpoint for Data Principals"
+    obligation: rights
+    severity: medium
+    target: repo
+    facts: { personalData: true, erasureEndpoint: false }
+    cite: [S12, R14]
+    why: People can ask for their personal data to be erased; the product needs a working path for that.
+    steps: [Add DELETE /api/me/data that erases or anonymises the user's records, Propagate erasure to processors]
+    fix: scaffold_rights
+
+  - id: NIYAM-RGT-02
+    title: "No data access / export endpoint"
+    obligation: rights
+    severity: medium
+    target: repo
+    facts: { personalData: true, accessEndpoint: false }
+    cite: [S11, R14]
+    why: People can ask for a summary of their personal data and who it was shared with.
+    steps: [Add GET /api/me/data returning the user's data and processors list]
+    fix: scaffold_rights
+
+  - id: NIYAM-GOV-01
+    title: "No grievance officer or DPO contact published"
+    obligation: governance
+    severity: medium
+    target: repo
+    facts: { personalData: true, grievance: false }
+    cite: [S8(9), S8(10), S13, R9]
+    why: You must publish who answers privacy questions and run a grievance mechanism before people go to the Board.
+    steps: [Publish the grievance officer's contact in the app and notice, Track grievances with a response deadline]
+    fix: scaffold_notice
+
+  - id: NIYAM-BRC-01
+    title: "No breach response runbook"
+    obligation: breach
+    severity: high
+    target: repo
+    facts: { personalData: true, breachRunbook: false }
+    cite: [S8(6), R7, S33]
+    why: The Rules require telling the Board without delay and a detailed report within 72 hours. Without a runbook, teams lose the first day.
+    steps: [Write an incident response plan with owners and the 72-hour timeline, Keep drafts of the Board and user notices ready, Practise with a tabletop exercise]
+    fix: scaffold_runbook

@@ -1,0 +1,27 @@
+{
+  "name": "niyam",
+  "version": "0.1.0",
+  "description": "Niyam: compliance-as-code for India's Digital Personal Data Protection Act. Finds personal data in code and databases, checks it against DPDP rules, keeps a tamper-evident evidence ledger and runs the 72-hour breach workflow.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "niyam": "bin/niyam.js"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
+    "scan": "node --disable-warning=ExperimentalWarning bin/niyam.js scan",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/",
+    "bench": "node --disable-warning=ExperimentalWarning bench/bench.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "three": "^0.187.0",
+    "yaml": "^2.9.1"
+  }
+}
