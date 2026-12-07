@@ -444,3 +444,5 @@ body[data-role] ::selection { background: color-mix(in srgb, var(--a1) 35%, tran
 .kg-side[hidden] { display: none; }
 
 .console-hero, .assure { align-items: start; }
+
+.empty > svg { width: 30px; height: 30px; color: var(--muted); margin-bottom: 6px; }
