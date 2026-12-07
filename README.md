@@ -1,139 +1,330 @@
-# Niyam: compliance-as-code for India's DPDP Act
+<div align="center">
 
-Niyam scans a company's code and databases, finds every place personal data lives, checks it against India's **Digital Personal Data Protection Act, 2023** and the **DPDP Rules, 2025**, fixes what it can, answers compliance questions with **GraphRAG** over a law-to-code knowledge graph, keeps **Ed25519-signed** evidence, and runs the 72-hour breach workflow. Sign-in supports **passkeys**, and an **MCP server** lets AI coding agents check compliance while they write code.
+# Niyam
 
-> ActTrident AI Hackathon 2026 · Track: Governance, Risk & Compliance · Team Outliers
+### Compliance-as-code for India's DPDP Act, 2023 & DPDP Rules, 2025
 
-## Why
+**Scan repositories and database schemas for personal data, enforce 19 policy-as-code DPDP rules, preview and apply remediation patches, ask compliance questions grounded by GraphRAG, verify Ed25519-signed Merkle evidence offline, run the 72-hour breach workflow, and connect AI coding agents over MCP.**
 
-- The DPDP Rules were notified in November 2025. The main obligations become enforceable in **May 2027**: security safeguards, notices, breach reporting and erasure.
-- Penalties go up to **₹250 crore per breach**. An EY India report from 2026 found that about **71% of enterprises struggle to interpret** the law, and only about 44% have documented what personal data they process.
-- Compliance today means spreadsheets and surveys, which go out of date the day they are written. The real answer is in the code: plain-text Aadhaar columns, phone numbers in logs, a child's data sent to an analytics SDK.
+[![CI](https://github.com/daanialmirza5/niyam/actions/workflows/ci.yml/badge.svg)](https://github.com/daanialmirza5/niyam/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-171614.svg)](LICENSE)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.13-3c873a)
+![DPDP](https://img.shields.io/badge/DPDP-Act%202023%20%2B%20Rules%202025-2563eb)
+![Tests](https://img.shields.io/badge/tests-29%20passing-10b981)
+![MCP](https://img.shields.io/badge/MCP-JSON--RPC%202.0-7c3aed)
 
-## What it does
+> Built for **ActTrident AI Hackathon 2026** · Track: **Governance, Risk & Compliance** · Team **Outliers**
 
-| | |
+</div>
+
+---
+
+## Contents
+
+- [Why Niyam](#why-niyam)
+- [Core Capabilities](#core-capabilities)
+- [Role-Based Workspaces](#role-based-workspaces)
+- [DPDP Policy Pack (19 Rules)](#dpdp-policy-pack-19-rules)
+- [Quick Start](#quick-start)
+- [CLI & CI/CD Integration](#cli--cicd-integration)
+- [MCP Server for AI Coding Agents](#mcp-server-for-ai-coding-agents)
+- [REST API Reference](#rest-api-reference)
+- [Configuration & Free / Offline AI](#configuration--free--offline-ai)
+- [Testing & Benchmarks](#testing--benchmarks)
+- [Deployment](#deployment)
+- [Architecture & Project Layout](#architecture--project-layout)
+- [Security Model](#security-model)
+- [Legal Note](#legal-note)
+- [AI Tools Disclosure](#ai-tools-disclosure)
+- [License](#license)
+
+---
+
+## Why Niyam
+
+- **Enforceable obligations:** India's DPDP Rules were notified in November 2025, with primary obligations taking effect in **May 2027** (security safeguards, notices, breach reporting, retention, and Data Principal rights).
+- **High stakes:** Statutory penalties reach **₹250 crore per breach**. Industry surveys indicate roughly **71% of enterprises struggle to interpret** obligations and only **44%** maintain an accurate inventory of the personal data they process.
+- **Code is the source of truth:** Spreadsheets and questionnaires go stale immediately. Real compliance gaps live in source code and schemas—unencrypted Aadhaar columns, personal fields dumped into logs, plain HTTP egress, or children's telemetry routed to third-party analytics SDKs.
+
+---
+
+## Core Capabilities
+
+| Capability | What Niyam Does |
 |---|---|
-| **Discover** | Connectors read SQL DDL, Prisma, ORM models (Mongoose, Sequelize, Django, SQLAlchemy), OpenAPI specs and application code. Detectors find Aadhaar (Verhoeff checksum), PAN, cards (Luhn), UPI IDs, Indian mobiles and email, plus 16 categories of personal-data field names. |
-| **Map** | Builds a data map: API routes → tables → logs, vendors (Mixpanel, Razorpay, Twilio…) and plain-HTTP endpoints. Children's data is flagged automatically. |
-| **Check** | 19 policy-as-code rules in YAML, each tied to sections of the Act and the Rules. The rules decide every verdict; the AI never does. |
-| **Fix** | Generates reviewable patches: encrypt columns, hash passwords, mask logs, upgrade to HTTPS, disable tracking of children, and scaffold consent records, parental consent, a privacy notice, a retention policy, rights endpoints and a breach runbook. |
-| **Ask** | GraphRAG copilot: hybrid BM25 + knowledge-graph retrieval links each answer to the exact section of the Act, the rule and the finding in your code. Citations are verified; it works offline, or with a free LLM. Export the graph to **Neo4j** (Cypher). |
-| **Prove** | Every scan, fix, decision and breach step goes into a SHA-256 hash-chained ledger. After each entry the **Merkle root is signed with Ed25519** (a Signed Tree Head, as in Certificate Transparency). Auditors get inclusion proofs and an evidence bundle they can verify **offline** with `niyam verify`. |
-| **Respond** | Breach mode runs the Rule 7 clocks (Board and affected people without delay; detailed report within 72 h; CERT-In 6 h) and drafts all three notices from the inventory. |
-| **Gate** | A CLI with exit codes and SARIF output blocks pull requests that add critical or high findings. |
-| **Agents** | `niyam mcp` is a Model Context Protocol server (JSON-RPC 2.0 over stdio) for Claude Code, Cursor and VS Code Copilot. Tools: `dpdp_scan`, `dpdp_fix_preview`, `dpdp_ask`, `dpdp_section`. Read-only by design. |
+| **Discover** | Parses SQL DDL, Prisma schemas, ORM models (Mongoose, Sequelize, Django, SQLAlchemy), OpenAPI specs, and application code. Detects Aadhaar (Verhoeff checksum), PAN, payment cards (Luhn), UPI IDs, Indian mobile numbers, emails, and 16 personal-data field-name categories. |
+| **Map** | Builds an end-to-end data map linking API routes → database tables → logs, third-party vendors (e.g., Mixpanel, Razorpay, Twilio), and plain-HTTP endpoints, automatically flagging children's data flows. |
+| **Check** | Evaluates 19 declarative YAML rules (`src/policy/dpdp.rules.yaml`) compiled via the Specification pattern, each tied to sections of the DPDP Act, 2023 and DPDP Rules, 2025. Deterministic rules—never an LLM—decide every compliance verdict. |
+| **Fix** | Plans and applies reviewable unified-diff patches: encrypt columns, hash passwords, mask/redact logs, upgrade HTTP to HTTPS, disable child tracking, and scaffold consent records, parental consent, privacy notices, retention jobs, Data Principal rights endpoints, and breach runbooks. |
+| **Ask (GraphRAG)** | Hybrid BM25 + 2-hop property-graph retrieval (`Field → Finding → Rule → Law`) connects every answer to verified sections of the Act and concrete findings in the repository. Works completely offline or with optional free LLM providers, and exports to **Neo4j** Cypher. |
+| **Prove** | Records every scan, fix, decision, and breach transition in an append-only SHA-256 hash-chained ledger. After each append, an **RFC 9162 Merkle tree root is signed with Ed25519** (Signed Tree Head). Auditors can export bundles and verify inclusion proofs **offline** with `niyam verify`. |
+| **Respond** | Enforces the Rule 7 breach lifecycle (`DETECTED → ASSESSED → BOARD_INTIMATED → PRINCIPALS_NOTIFIED → REPORT_FILED → CLOSED`), tracks statutory clocks (Board/principals without delay, 72-hour detailed report, 6-hour CERT-In window), and drafts all three notices from inventory data. |
+| **Gate** | Provides a fast CLI (`niyam scan`) with severity thresholds (`--fail-on`), JSON output, and **SARIF 2.1.0** generation for GitHub Code Scanning. Niyam scans itself in CI and enforces its own gate. |
+| **Agents (MCP)** | Exposes `niyam mcp`, a read-only Model Context Protocol server (JSON-RPC 2.0 over stdio) for Claude Code, Cursor, VS Code Copilot, and Windsurf. |
 
-### Three workspaces
+---
 
-| Role | Lands on | Built for |
+## Role-Based Workspaces
+
+| Role | Default Workspace | Built For |
 |---|---|---|
-| **Data Protection Officer** | Command center | Readiness score, risk decisions, breach mode with legal clocks, Ask Niyam |
-| **Engineer** | Developer console | CI gate status, hot files, fix queue with one-click patches (26% to 98%), MCP setup |
-| **Auditor** | Assurance | Signature and Merkle verification, control-test matrix, attestation draft, read-only |
+| **Data Protection Officer** | Command Center | Readiness score across 8 obligation areas, risk acceptance/mitigation decisions, breach mode with legal clocks, and Ask Niyam (GraphRAG). |
+| **Engineer** | Developer Console | CI gate status, hot files, prioritized fix queue with unified-diff previews and one-click patches, and MCP agent setup. |
+| **Auditor** | Assurance | Ed25519 signature and Merkle inclusion-proof verification, control-test matrix, evidence bundle export, and attestation drafting (read-only). |
 
-## Quick start
+---
+
+## DPDP Policy Pack (19 Rules)
+
+Readiness is scored out of 100 across **8 weighted obligation areas** defined in [`src/policy/dpdp.rules.yaml`](src/policy/dpdp.rules.yaml):
+
+| Obligation | Weight | Citations | Rule IDs | What Is Checked |
+|---|---|---|---|---|
+| **Security safeguards** | 25% | `S8(5)`, `R6`, `S33` | `NIYAM-SEC-01` .. `07` | Unencrypted high-risk columns, plain-text passwords, personal data in logs, full `req.body` dumps, plain `http://` transport, committed literals, missing access logging |
+| **Children's data** | 15% | `S9(1)`, `S9(3)`, `R10`, `S33` | `NIYAM-CHD-01` .. `02` | Children's data without verifiable parental consent, child activity sent to analytics or ad SDKs |
+| **Notice & consent** | 15% | `S4`, `S5`, `S6`, `R3` | `NIYAM-CON-01` .. `02`, `NIYAM-NOT-01` | Missing consent records, missing consent withdrawal flow, missing privacy notice |
+| **Retention & erasure** | 10% | `S8(7)`, `R8` | `NIYAM-RET-01` | Missing retention periods, scheduled purge, or pre-erasure notice |
+| **Processors & sharing** | 10% | `S8(1)`, `S8(2)` | `NIYAM-PRC-01` .. `02` | Third-party processors or analytics vendors receiving personal data without a recorded DPA |
+| **Breach readiness** | 10% | `S8(6)`, `R7`, `S33` | `NIYAM-BRC-01` | Missing incident response runbook and 72-hour notification drafts |
+| **Data Principal rights** | 10% | `S11`, `S12`, `R14` | `NIYAM-RGT-01` .. `02` | Missing erasure (`DELETE /api/me/data`) and access/export (`GET /api/me/data`) endpoints |
+| **Accountability & grievance** | 5% | `S8(9)`, `S8(10)`, `S13`, `R9` | `NIYAM-GOV-01` | Missing grievance officer / DPO contact publication |
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Node.js `>= 22.13`** (uses built-in `node:sqlite` and `node:crypto` Ed25519)
+
+### Run the Web Dashboard & API
 
 ```bash
 npm install
-npm start                 # http://localhost:3200
+npm start
 ```
 
-Sign in with a demo role: `dpo@niyam.local`, `dev@niyam.local` or `auditor@niyam.local`. The password is `Niyam@2026`. Each role opens its own workspace. Under **Security** you can add a passkey (Windows Hello, Touch ID, Android, security key) and then sign in without a password.
+Open **`http://localhost:3200`** in your browser.
 
-The demo project, **TinyTutor**, is a fictional kids' EdTech app with realistic violations. All of its data is synthetic.
+#### Demo Accounts
 
-### CLI / CI
-
-```bash
-npm run scan -- ./path/to/repo                        # pretty report, exit 1 on high+
-npm run scan -- ./repo --fail-on critical --sarif niyam.sarif
-npm run scan -- ./repo --json > report.json
-```
-
-Niyam scans itself in CI (see `.github/workflows/ci.yml`) and passes its own gate.
-
-```bash
-node bin/niyam.js ask "Can we send kids' data to Mixpanel?" --path ./repo   # GraphRAG answer with citations
-node bin/niyam.js verify niyam-evidence-bundle.json                       # offline evidence check
-claude mcp add niyam -- node bin/niyam.js mcp                             # connect an AI coding agent
-```
-
-### Free AI (optional)
-
-Niyam works fully offline. To improve classification of ambiguous field names and get plain-language explanations, set one free provider in `.env` (see `.env.example`):
-
-| Provider | Cost | Setting |
+| Role | Email | Password |
 |---|---|---|
-| Groq | free tier | `AI_PROVIDER=groq`, `AI_API_KEY=…` |
-| Google Gemini | free tier | `AI_PROVIDER=gemini`, `AI_API_KEY=…` |
-| OpenRouter `:free` models | free | `AI_PROVIDER=openrouter`, `AI_API_KEY=…` |
-| Ollama (local) | free, nothing leaves the machine | `AI_PROVIDER=ollama` |
+| **Data Protection Officer** | `dpo@niyam.local` | `Niyam@2026` |
+| **Engineer** | `dev@niyam.local` | `Niyam@2026` |
+| **Auditor** | `auditor@niyam.local` | `Niyam@2026` |
 
-**Only field names are sent, never values.** Every citation the model produces is checked against the legal corpus; unknown sections are dropped. A circuit breaker falls back to the offline rules when the provider fails.
+- Under **Security**, you can register a **passkey** (Windows Hello, Touch ID, Android, or hardware security key) and sign in passwordlessly.
+- The included sample project, **TinyTutor** (`samples/tinytutor/`), is a fictional kids' EdTech app containing synthetic data and planted DPDP violations so you can test scanning, patching, GraphRAG, and breach workflows immediately.
 
-## Tests and benchmarks
+---
 
-```bash
-npm test        # 29 tests: detectors, policy engine, Merkle proofs, Ed25519 tree heads, GraphRAG,
-                #   MCP protocol, sessions, lockout, passkey ceremonies, breach state machine, full API flow
-npm run bench   # writes bench/RESULTS.md
-```
+## CLI & CI/CD Integration
 
-Latest results: [bench/RESULTS.md](bench/RESULTS.md). In summary:
-
-- **Throughput:** about 26,000 lines per second offline.
-- **Recall:** 100% on synthetic Indian identifiers.
-- **False positives:** at most 0.9% for Aadhaar and cards on look-alike numbers.
-
-## Deploy
+Niyam ships a standalone CLI at [`bin/niyam.js`](bin/niyam.js):
 
 ```bash
-docker build -t niyam . && docker run -p 3200:3200 -v niyam-data:/app/data -e SESSION_SECRET=$(openssl rand -hex 32) niyam
+# Scan a repository (exits 1 if any finding is high or critical)
+npm run scan -- ./path/to/repo
+
+# Custom threshold + SARIF 2.1.0 output for GitHub Code Scanning
+node --disable-warning=ExperimentalWarning bin/niyam.js scan ./repo --fail-on critical --sarif niyam.sarif
+
+# Machine-readable JSON report
+node --disable-warning=ExperimentalWarning bin/niyam.js scan ./repo --json > report.json
+
+# Ask a DPDP compliance question grounded in a repository (GraphRAG)
+node --disable-warning=ExperimentalWarning bin/niyam.js ask "Can we send kids' data to Mixpanel?" --path ./repo
+
+# Offline cryptographic verification of an exported evidence bundle
+node --disable-warning=ExperimentalWarning bin/niyam.js verify niyam-evidence-bundle.json
 ```
 
-Or use the Render blueprint in `render.yaml`. Health check: `GET /healthz`. For production, set `SESSION_SECRET`, keep the Ed25519 key in a secret manager (`LEDGER_SIGNING_KEY`), set `TRUST_PROXY` behind a proxy and `DEMO_MODE=false`. All settings are in `.env.example`.
+### GitHub Actions Gate
 
-## Project layout
+Niyam validates itself in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on every push and pull request:
 
-```
-src/connectors   Adapter: repo walker, SQL/Prisma/ORM/OpenAPI schemas, code flows
-src/detect       Value detectors (checksums, masking) and the field-name lexicon
-src/ai           Strategy + circuit breaker: offline | Groq | Gemini | OpenRouter | Ollama
-src/policy       DPDP rule pack (YAML) and the Specification-pattern engine + scoring
-src/fix          Fix strategies, scaffolds, diff
-src/breach       Incident state machine, legal clocks, notice templates
-src/core         Scan pipeline, event bus, signed ledger (Merkle + Ed25519), auth, passkeys, service
-src/graph        Knowledge graph (Neo4j-compatible) and GraphRAG retrieval
-src/mcp          Model Context Protocol server for AI coding agents
-src/legal        Plain-English corpus of cited sections (citations are verified against it)
-public/          Dashboard (vanilla JS, Three.js compliance shield)
-samples/         TinyTutor demo app (synthetic data)
+```yaml
+- run: npm ci
+- run: npm test
+- run: node --disable-warning=ExperimentalWarning bin/niyam.js scan . --fail-on high --sarif niyam.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with:
+    sarif_file: niyam.sarif
 ```
 
-Architecture, design patterns and their justification: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Paths holding intentional demo fixtures (`samples/`, `data/`, `tests/`, `bench/`) are excluded via [`.niyamignore`](.niyamignore).
 
-## Security of Niyam itself
+---
 
-- **Raw personal data is never stored or returned.** Niyam keeps masked previews and salted hashes only.
-- **Authentication:** passkeys (WebAuthn/FIDO2, phishing-resistant) or scrypt-hashed passwords with per-IP rate limits and per-account lockout. Sessions are opaque 256-bit tokens stored only as an HMAC, revocable from the Security page, with 2 h idle and 8 h absolute timeouts. Role-based access (DPO, engineer, auditor) on every API call.
-- **Evidence integrity:** hash chain plus Ed25519-signed Merkle tree heads, so even an insider who recomputes the whole chain is caught (tested).
-- **Grounded AI:** GraphRAG answers may cite only retrieved, verified sections; repository text is passed to the model as data, never as instructions.
-- **Browser protections:**
-  - A strict Content Security Policy (no inline scripts).
-  - A CSRF header on every state-changing call.
-  - Rate-limited login.
-  - Automatic escaping of every value rendered in HTML.
-- **Workspace isolation:** fixes are applied only inside workspaces Niyam manages, with path-traversal checks. Git clones are limited to public https URLs on GitHub, GitLab and Bitbucket.
+## MCP Server for AI Coding Agents
 
-## Legal note
+`niyam mcp` runs a **read-only** JSON-RPC 2.0 MCP server over stdio (`src/mcp/server.js`) so AI coding agents can check DPDP compliance before writing or committing code.
 
-`src/legal/corpus.js` holds plain-English summaries for engineers, not legal text. Verify against the official gazette before relying on them.
+### Available Tools
 
-## AI tools disclosure
+| Tool | Description |
+|---|---|
+| `dpdp_scan` | Scan a local folder for personal data and return the readiness score and DPDP findings (`min_severity` filter supported). |
+| `dpdp_fix_preview` | Preview the unified-diff patch for a finding without modifying files on disk. |
+| `dpdp_ask` | Ask a compliance question answered via GraphRAG over the DPDP Act/Rules graph and repository findings. |
+| `dpdp_section` | Look up plain-English summaries of DPDP Act sections (e.g., `S8(5)`, `S9`) and DPDP Rules (e.g., `R7`). |
 
-The team used an AI coding assistant during development. Every component was reviewed, and the team can explain it.
+### Connect an Agent
+
+```bash
+# Claude Code
+claude mcp add niyam -- node --disable-warning=ExperimentalWarning /path/to/niyam/bin/niyam.js mcp
+```
+
+Generic MCP client config (Cursor / VS Code / Windsurf):
+
+```json
+{
+  "mcpServers": {
+    "niyam": {
+      "command": "node",
+      "args": ["--disable-warning=ExperimentalWarning", "/path/to/niyam/bin/niyam.js", "mcp"]
+    }
+  }
+}
+```
+
+---
+
+## REST API Reference
+
+All API routes (except `/healthz`, `/api/status`, `/api/ledger/key`, and login/passkey-auth endpoints) require an authenticated session and enforce RBAC + CSRF header checks:
+
+| Group | Endpoints |
+|---|---|
+| **Health & Meta** | `GET /healthz`, `GET /api/status`, `GET /api/meta`, `GET /api/legal`, `GET /api/stream` (SSE) |
+| **Auth & Passkeys** | `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST /api/passkeys/login/options`, `POST /api/passkeys/login/verify`, `POST /api/passkeys/register/options`, `POST /api/passkeys/register/verify` |
+| **Session Security** | `GET /api/security`, `DELETE /api/security/sessions/:sid`, `POST /api/security/sessions/revoke-others`, `DELETE /api/security/passkeys/:id` |
+| **Projects & Scans** | `GET /api/projects`, `POST /api/projects`, `GET /api/projects/:id`, `POST /api/projects/:id/scan`, `POST /api/projects/:id/reset`, `GET /api/projects/:id/controls`, `GET /api/projects/:id/inventory.csv` |
+| **Findings & Fixes** | `GET /api/projects/:id/findings/:fid/explain`, `GET /api/projects/:id/findings/:fid/fix`, `POST /api/projects/:id/findings/:fid/fix`, `POST /api/projects/:id/findings/:fp/status` |
+| **Knowledge Graph & GraphRAG** | `GET /api/projects/:id/graph`, `GET /api/projects/:id/graph.cypher`, `POST /api/projects/:id/ask` |
+| **Breach Incidents** | `GET /api/projects/:id/incidents`, `POST /api/projects/:id/incidents`, `POST /api/incidents/:id/transition` |
+| **Evidence Ledger** | `GET /api/ledger`, `GET /api/ledger/verify`, `GET /api/ledger/proof/:seq`, `GET /api/ledger/key`, `GET /api/ledger/export`, `POST /api/ledger/tamper`, `POST /api/ledger/restore` |
+
+---
+
+## Configuration & Free / Offline AI
+
+Copy `.env.example` to `.env` to customize settings. Niyam works **100% offline** by default (`AI_PROVIDER=none`).
+
+### AI Providers (Optional)
+
+When enabled, **only field and table names leave the server—never raw personal data values**. Every model citation is verified against the legal corpus, unknown citations are stripped, and a circuit breaker automatically falls back to deterministic offline classification after failures.
+
+| Provider | `AI_PROVIDER` | Notes |
+|---|---|---|
+| **Offline (Default)** | `none` | Deterministic lexicon + GraphRAG retrieval; zero external calls |
+| **Groq** | `groq` | Free tier, low latency (`AI_API_KEY`) |
+| **Google Gemini** | `gemini` | Free tier (`AI_API_KEY`) |
+| **OpenRouter** | `openrouter` | Supports `:free` models (`AI_API_KEY`) |
+| **Ollama** | `ollama` | Local inference (e.g., `ollama pull llama3.2`); nothing leaves the machine |
+
+### Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3200` | HTTP server port |
+| `SESSION_SECRET` | generated in dev | Required in production (`NODE_ENV=production`) to HMAC session tokens |
+| `DEMO_PASSWORD` | `Niyam@2026` | Password for seeded demo accounts |
+| `DEMO_MODE` | `true` | Set `false` in production to disable ledger tamper simulation |
+| `DATA_DIR` | `./data` | Directory for SQLite DB, managed workspaces, and Ed25519 keys |
+| `TRUST_PROXY` | `loopback` | Set `1` behind a reverse proxy (Render, Nginx, etc.) |
+| `LOGIN_RATE_LIMIT` | `10` | Password login attempts per IP per minute |
+| `LEDGER_SIGNING_KEY` | generated in `DATA_DIR/keys` | Ed25519 private key in PEM format (`\n`-escaped allowed) |
+| `RP_ID` / `ORIGIN` | derived from host | Explicit WebAuthn Relying Party ID and origin for passkeys |
+| `AI_PROVIDER` | `none` | `none`, `groq`, `gemini`, `openrouter`, or `ollama` |
+| `AI_API_KEY` | — | API key for cloud AI provider (not needed for `none` or `ollama`) |
+| `AI_MODEL` | preset | Optional model override |
+| `AI_BASE_URL` | preset | Optional OpenAI-compatible endpoint override |
+
+---
+
+## Testing & Benchmarks
+
+```bash
+npm test        # Runs 29 tests across tests/unit.test.mjs, tests/api.test.mjs, and tests/v11.test.mjs
+npm run bench   # Regenerates bench/RESULTS.md
+```
+
+- **Test coverage (29 tests):** Verhoeff & Luhn checksums, masking, lexicon classification, SQL/code-flow connectors, Specification engine, rule-to-corpus citation integrity, SHA-256 hash chain, RFC 9162 Merkle inclusion proofs, Ed25519 Signed Tree Heads, GraphRAG citation grounding, MCP JSON-RPC 2.0 protocol, passkey WebAuthn ceremonies, session revocation, account lockout, RBAC/CSRF, breach state machine, and end-to-end API flows.
+- **Benchmarks ([`bench/RESULTS.md`](bench/RESULTS.md)):**
+  - **Throughput:** ~26,150 lines/sec offline (98,000 lines in 3,748 ms on a single laptop core)
+  - **Recall:** 100.0% on synthetic Indian identifiers (Aadhaar, PAN, card, mobile, UPI)
+  - **False positives on look-alikes:** 0.0% (PAN, UPI), 0.5% (cards), 0.9% (Aadhaar)
+
+---
+
+## Deployment
+
+### Docker
+
+```bash
+docker build -t niyam .
+docker run -p 3200:3200 \
+  -v niyam-data:/app/data \
+  -e NODE_ENV=production \
+  -e DEMO_MODE=false \
+  -e SESSION_SECRET=$(openssl rand -hex 32) \
+  niyam
+```
+
+### Render
+
+Use the included [`render.yaml`](render.yaml) blueprint (Docker web service with `/healthz` health check and auto-generated `SESSION_SECRET`). For production, provide `LEDGER_SIGNING_KEY` via a secret manager and set `DEMO_MODE=false`.
+
+---
+
+## Architecture & Project Layout
+
+Detailed system diagrams, design patterns (Adapter, Chain of Responsibility, Strategy, Circuit Breaker, Specification, Observer, Event Sourcing + Signed Tree Head, State, Template Method, GraphRAG, Facade, Repository), and security design are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+```text
+bin/niyam.js         CLI entrypoint (scan, ask, verify, mcp)
+server.js            Express 5 server, RBAC, passkey/session auth, SSE stream
+src/
+  connectors/        Repo walker (.niyamignore), SQL/Prisma/ORM/OpenAPI schemas, code flows
+  detect/            Checksummed detectors (Verhoeff, Luhn, PAN, UPI, phone), masking, 16-category lexicon
+  ai/                Provider strategy + circuit breaker (offline, Groq, Gemini, OpenRouter, Ollama)
+  policy/            19 DPDP YAML rules (dpdp.rules.yaml), Specification engine & scoring
+  fix/               Remediation strategies, scaffolds, unified diff generator
+  breach/            Rule 7 incident state machine, legal clocks, notice templates
+  core/              Scan pipeline, event bus, SQLite repos, Ed25519 + Merkle ledger, auth, passkeys, SARIF
+  graph/             Knowledge graph (Neo4j Cypher export) & GraphRAG retrieval
+  mcp/               Model Context Protocol server (JSON-RPC 2.0 over stdio)
+  legal/             Plain-English DPDP Act & Rules corpus for citation verification
+public/              Vanilla JS dashboard + Three.js compliance shield
+samples/tinytutor/   Synthetic kids' EdTech demo app with planted violations
+tests/               29 unit, API, and v1.1 integration tests
+bench/               Throughput and accuracy benchmarks
+docs/                Architecture documentation and diagrams
+```
+
+---
+
+## Security Model
+
+- **Raw personal data never persisted:** Detectors mask literals at the source (`XXXXXXXX4444`) and store salted SHA-256 fingerprints for deduplication.
+- **Phishing-resistant authentication:** WebAuthn/FIDO2 passkeys + scrypt password hashing, per-IP rate limiting, per-account lockout (5 failures → 5 minutes), and opaque 256-bit HMAC-stored sessions (2 h idle / 8 h absolute timeout, individually revocable).
+- **Tamper-evident auditability:** Hash-chained ledger backed by Ed25519-signed RFC 9162 Merkle tree heads—recomputing the entire chain still fails signature verification without the external private key.
+- **Browser & workspace hardening:** Strict CSP (`script-src 'self'`, no inline scripts), CSRF header checks on state-changing requests, HTML auto-escaping, path-traversal guards on fixes, and HTTPS-only Git cloning limited to GitHub, GitLab, and Bitbucket.
+
+---
+
+## Legal Note
+
+[`src/legal/corpus.js`](src/legal/corpus.js) provides plain-English summaries for engineering teams, not formal legal advice or official statutory text. Always verify obligations against the official DPDP Act, 2023 and DPDP Rules, 2025 gazette notifications.
+
+## AI Tools Disclosure
+
+An AI coding assistant was used during development. Every component was reviewed, tested, and verified by the author.
 
 ## License
 
-MIT
+[MIT](LICENSE)
