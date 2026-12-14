@@ -9,7 +9,7 @@ import { CATEGORIES } from '../detect/lexicon.js';
 import { verifyCitations, cite } from '../legal/corpus.js';
 
 export const PRESETS = {
-  groq:       { baseURL: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', needsKey: true },
+  groq:       { baseURL: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', needsKey: true },
   gemini:     { baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', needsKey: true },
   openrouter: { baseURL: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', needsKey: true },
   ollama:     { baseURL: 'http://localhost:11434/v1', model: 'llama3.2', needsKey: false },

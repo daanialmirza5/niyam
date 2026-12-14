@@ -15,7 +15,25 @@
 
 > Built for **ActTrident AI Hackathon 2026** · Track: **Governance, Risk & Compliance** · Team **Outliers**
 
+**Live demo: [niyam-j5kk.onrender.com](https://niyam-j5kk.onrender.com)**
+Sign in as `dpo@niyam.local`, `dev@niyam.local` or `auditor@niyam.local` with password `Niyam@2026`, or register a passkey.
+
 </div>
+
+> **Round 2 evidence at a glance**
+>
+> | What | Where | Result |
+> |---|---|---|
+> | Working prototype | [Live demo](https://niyam-j5kk.onrender.com) (Docker on Render, `render.yaml`) | 3 role workspaces, 25 views, scan → patch → CI gate → signed evidence |
+> | Tests | `npm test`, run on every push by [CI](.github/workflows/ci.yml) | 29 / 29 passing |
+> | Detection benchmark | [`bench/RESULTS.md`](bench/RESULTS.md) | 100% recall on Aadhaar, PAN, card, mobile, UPI; 136-field classifier 100% |
+> | Throughput | [`bench/RESULTS.md`](bench/RESULTS.md) | 98,000 lines scanned in 2.25 s (43,542 lines/s), offline |
+> | HTTP load test | [`bench/LOAD.md`](bench/LOAD.md), [`bench/LOAD-live.md`](bench/LOAD-live.md) | 0 errors; local p95 64–152 ms at 20 concurrent clients |
+> | Self-enforcement | [CI](.github/workflows/ci.yml) runs Niyam's own gate on this repo and uploads SARIF | gate fails the build on any `high` finding |
+> | Architecture | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | components, scan / GraphRAG / evidence flows, design patterns, security, scalability |
+> | Security model | [Security Model](#security-model) | passkeys, server sessions, CSRF, RBAC, lockout, masking, signed Merkle ledger |
+> | Dependencies | `npm audit` | 0 known vulnerabilities (checked 15 Dec 2026) |
+> | AI disclosure | [AI Tools Disclosure](#ai-tools-disclosure) | what was AI-assisted and how it was checked |
 
 ---
 
@@ -255,9 +273,26 @@ npm run bench   # Regenerates bench/RESULTS.md
 
 - **Test coverage (29 tests):** Verhoeff & Luhn checksums, masking, lexicon classification, SQL/code-flow connectors, Specification engine, rule-to-corpus citation integrity, SHA-256 hash chain, RFC 9162 Merkle inclusion proofs, Ed25519 Signed Tree Heads, GraphRAG citation grounding, MCP JSON-RPC 2.0 protocol, passkey WebAuthn ceremonies, session revocation, account lockout, RBAC/CSRF, breach state machine, and end-to-end API flows.
 - **Benchmarks ([`bench/RESULTS.md`](bench/RESULTS.md)):**
-  - **Throughput:** ~26,150 lines/sec offline (98,000 lines in 3,748 ms on a single laptop core)
-  - **Recall:** 100.0% on synthetic Indian identifiers (Aadhaar, PAN, card, mobile, UPI)
-  - **False positives on look-alikes:** 0.0% (PAN, UPI), 0.5% (cards), 0.9% (Aadhaar)
+  - **Throughput:** 43,542 lines/sec offline (98,000 lines across 1,000 files and a 50-table schema in 2,251 ms, best of 3 on a laptop)
+  - **Recall:** 100.0% on 2,000 synthetic values per detector (Aadhaar, PAN, card, mobile, UPI)
+  - **False positives on 10,000 look-alikes:** 0.0% PAN and UPI, 0.3% card, 0.8% Aadhaar, 4.0% mobile. Checksums (Verhoeff, Luhn) cannot rule out every look-alike, so context rules decide severity.
+  - **Field classifier:** 136 labelled field names, 100% precision and recall (a regression set written with the lexicon, not a held-out estimate)
+
+### HTTP load test
+
+```bash
+node bench/load.js http://localhost:3200 20 8          # writes bench/LOAD.md
+node bench/load.js https://niyam-j5kk.onrender.com 10 5  # writes bench/LOAD-live.md
+```
+
+Signs in as the auditor and keeps N requests in flight against six read endpoints, including a full hash-chain and Merkle re-verification of the ledger.
+
+| Target | Concurrency | Errors | p95 latency | Throughput |
+|---|---|---|---|---|
+| Local laptop, single Node process ([`LOAD.md`](bench/LOAD.md)) | 20 | 0 | 64–152 ms | 224–655 req/s per endpoint |
+| Live Render free instance, from India ([`LOAD-live.md`](bench/LOAD-live.md)) | 10 | 0 | 284–516 ms (ledger verify 1.2 s) | 14–38 req/s per endpoint |
+
+The live numbers include the network round trip from India and the free plan's shared CPU. Scaling path: most scanning runs in each team's own CI through the CLI; server-side scans are pure functions of a directory, so they move to stateless workers behind a job queue, and SQLite (WAL) gives way to Postgres with row-level security for multi-tenant use (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#5-scalability)).
 
 ---
 
@@ -277,7 +312,9 @@ docker run -p 3200:3200 \
 
 ### Render
 
-Use the included [`render.yaml`](render.yaml) blueprint (Docker web service with `/healthz` health check and auto-generated `SESSION_SECRET`). For production, provide `LEDGER_SIGNING_KEY` via a secret manager and set `DEMO_MODE=false`.
+Use the included [`render.yaml`](render.yaml) blueprint (Docker web service with `/healthz` health check and auto-generated `SESSION_SECRET`). The public demo at [niyam-j5kk.onrender.com](https://niyam-j5kk.onrender.com) is deployed this way, with `DEMO_MODE` left on so judges can try the tamper simulation. For production, provide `LEDGER_SIGNING_KEY` via a secret manager and set `DEMO_MODE=false`.
+
+Render's free plan sleeps after 15 idle minutes, so the first request can take about a minute. [`keepalive.yml`](.github/workflows/keepalive.yml) pings `/healthz` every 10 minutes during the judging window; disable it afterwards.
 
 ---
 
@@ -323,7 +360,9 @@ docs/                Architecture documentation and diagrams
 
 ## AI Tools Disclosure
 
-An AI coding assistant was used during development. Every component was reviewed, tested, and verified by the author.
+**In building Niyam.** We used AI coding assistants, including Claude Code (Anthropic), to draft code, tests, documentation and the benchmark and load-test scripts. We designed the product, chose the DPDP obligations and rules, and reviewed every change. Behaviour is checked by the 29 automated tests, the benchmarks in `bench/`, and CI, which runs Niyam's own gate on this repository. The legal summaries in `src/legal/corpus.js` were written against the published DPDP Act and Rules and are not legal advice.
+
+**Inside Niyam.** Niyam runs without any AI by default (`AI_PROVIDER=none`), and the public demo runs that way. Detection, policy evaluation, patches, the ledger and GraphRAG retrieval are deterministic code. When a model provider is configured, it is used for three things: classifying ambiguous field names, phrasing finding explanations, and writing Ask Niyam answers from the context GraphRAG retrieved. It receives field and table names, finding titles, file locations and masked evidence, never raw personal data. Any citation it returns that is not in that context's legal corpus is removed before display, and any failure falls back to the offline answer.
 
 ## License
 

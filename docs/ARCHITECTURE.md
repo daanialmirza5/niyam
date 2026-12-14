@@ -142,7 +142,7 @@ Auditors can fetch an inclusion proof for any entry (`/api/ledger/proof/:seq`), 
 
 - **Stateless scan workers.** A scan is a pure function of a directory, so workers scale horizontally behind a job queue.
 - **Distributed compute.** The CLI runs inside each customer's CI, so most scanning never touches Niyam's servers.
-- **Measured throughput.** About 26,000 lines per second on one laptop core; see `bench/RESULTS.md`. Table matching uses one combined regex, so cost does not grow with schema size. Classification is memoized.
+- **Measured throughput.** About 43,500 lines per second on a laptop (98,000 lines in 2.25 s); see `bench/RESULTS.md`. HTTP load test with 20 concurrent clients: 0 errors, p95 under 160 ms on every read endpoint; see `bench/LOAD.md`. Table matching uses one combined regex, so cost does not grow with schema size. Classification is memoized.
 - **Incremental scans.** Next step: rescan only files changed in the git diff.
 - **Storage.** SQLite with WAL for single-tenant and self-hosted use; Postgres with row-level security for multi-tenant SaaS.
 

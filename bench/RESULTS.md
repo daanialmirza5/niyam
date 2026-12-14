@@ -1,6 +1,6 @@
 # Niyam benchmark results
 
-Generated 2026-12-06T20:02:49.506Z · Node v22.23.2
+Generated 2026-12-14T21:11:51.557Z · Node v22.23.2
 
 ## 1. Field-name classifier (lexicon only, no AI)
 
@@ -23,10 +23,10 @@ No misclassifications.
 
 | Detector | Recall | False positives on look-alikes | Note |
 |---|---|---|---|
-| aadhaar | 100.0% | 88 / 10000 (0.9%) | Verhoeff checksum: a random 12-digit number passes 1 time in 10, so context rules decide severity |
+| aadhaar | 100.0% | 84 / 10000 (0.8%) | Verhoeff checksum: a random 12-digit number passes 1 time in 10, so context rules decide severity |
 | pan | 100.0% | 0 / 10000 (0.0%) | structure incl. 4th-character entity type |
-| card | 100.0% | 50 / 10000 (0.5%) | Luhn checksum + issuer prefix |
-| phone_in | 100.0% | 441 / 10000 (4.4%) | Indian mobile ranges 6-9 |
+| card | 100.0% | 33 / 10000 (0.3%) | Luhn checksum + issuer prefix |
+| phone_in | 100.0% | 401 / 10000 (4.0%) | Indian mobile ranges 6-9 |
 | upi | 100.0% | 0 / 10000 (0.0%) | known PSP handles |
 
 ## 3. Throughput
@@ -35,4 +35,4 @@ Synthetic repository: 1000 source files + a 50-table schema, **98,000 lines**. F
 
 | Runs (ms) | Best | Lines per second |
 |---|---|---|
-| 4202, 3899, 3748 | 3748 ms | 26,150 |
+| 2251, 6268, 2266 | 2251 ms | 43,542 |
