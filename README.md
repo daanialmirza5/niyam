@@ -15,7 +15,7 @@
 
 > Built for **ActTrident AI Hackathon 2026** · Track: **Governance, Risk & Compliance** · Team **Outliers**
 
-**Live demo: [niyam-j5kk.onrender.com](https://niyam-j5kk.onrender.com)**
+**Live demo: [niyam-j5kk.onrender.com](https://niyam-j5kk.onrender.com)** · **[Demo video (4:25)](https://drive.google.com/file/d/1nPXJ3eq4Lbb51XaxtfJIF4-dwpSpRk6i/view?usp=sharing)**
 Sign in as `dpo@niyam.local`, `dev@niyam.local` or `auditor@niyam.local` with password `Niyam@2026`, or register a passkey.
 
 </div>
@@ -24,6 +24,7 @@ Sign in as `dpo@niyam.local`, `dev@niyam.local` or `auditor@niyam.local` with pa
 >
 > | What | Where | Result |
 > |---|---|---|
+> | Demo video | [Google Drive](https://drive.google.com/file/d/1nPXJ3eq4Lbb51XaxtfJIF4-dwpSpRk6i/view?usp=sharing) | 4:25 walkthrough of the live app across all three roles |
 > | Working prototype | [Live demo](https://niyam-j5kk.onrender.com) (Docker on Render, `render.yaml`) | 3 role workspaces, 25 views, scan → patch → CI gate → signed evidence |
 > | Tests | `npm test`, run on every push by [CI](.github/workflows/ci.yml) | 29 / 29 passing |
 > | Detection benchmark | [`bench/RESULTS.md`](bench/RESULTS.md) | 100% recall on Aadhaar, PAN, card, mobile, UPI; 136-field classifier 100% |
