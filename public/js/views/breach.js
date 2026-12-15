@@ -42,9 +42,9 @@ export async function render(el) {
         <span class="muted">${inc.affectedCount.toLocaleString('en-IN')} people · ${inc.tables.join(', ')}</span></div>
       <div class="row wrap">${inc.categories.map(c => html`<span class="chip">${CAT_LABEL[c] || c}</span>`)}</div>
       <div class="clock">${inc.deadlines.map(d => html`
-        <div class="dl ${d.status}" data-due="${d.due}" data-done="${d.doneAt || ''}">
+        <div class="dl ${d.status}" data-due="${d.due}" data-done="${d.doneAt || (inc.state === 'CLOSED' ? 'closed' : '')}">
           <div class="eyebrow">${d.label}</div>
-          <div class="t">${d.doneAt ? 'Done' : '--:--:--'}</div>
+          <div class="t">${d.doneAt ? 'Done' : inc.state === 'CLOSED' ? 'Closed' : '--:--:--'}</div>
           <div class="muted" style="font-size:12px">${d.basis}${d.soft ? ' · internal target 24 h' : ''}</div>
         </div>`)}</div>
       <div class="stepper">${inc.steps.map((s, i) => html`<div class="step ${s.at ? 'done' : i === idx ? 'now' : ''}"><b>STEP ${i + 1}</b>${s.label}${s.at ? html`<span class="dim" style="font-size:11px">${new Date(s.at).toLocaleString('en-IN', { hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>` : ''}</div>`)}</div>
