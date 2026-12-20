@@ -315,7 +315,7 @@ docker run -p 3200:3200 \
 
 Use the included [`render.yaml`](render.yaml) blueprint (Docker web service with `/healthz` health check and auto-generated `SESSION_SECRET`). The public demo at [niyam-j5kk.onrender.com](https://niyam-j5kk.onrender.com) is deployed this way, with `DEMO_MODE` left on so judges can try the tamper simulation. For production, provide `LEDGER_SIGNING_KEY` via a secret manager and set `DEMO_MODE=false`.
 
-Render's free plan sleeps after 15 idle minutes, so the first request can take about a minute. [`keepalive.yml`](.github/workflows/keepalive.yml) pings `/healthz` every 10 minutes during the judging window; disable it afterwards.
+Render's free plan sleeps after 15 idle minutes, so the first request can take about a minute.
 
 ---
 
